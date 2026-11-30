@@ -5,7 +5,7 @@ Same shape as finance-sentry's scripts/harness/attribution.py (issue 1472); only
 differ (LINKED_ONLY_DOCS, CLASS_RULES, --repo-match) and the hook log is also summarised per Claude
 Code session. When the two copies agree they are extracted into one shared harness kit.
 
-Reads, never writes (the only write is the optional --out / --embed-into target):
+Reads, never writes (the only write is the optional --out target):
   <state-dir>/state.sqlite          opened read-only (SQLite URI mode=ro)
   <state-dir>/logs/<run>/review.log, push.log, rebase.log     (test.log is never opened)
   .claude/hooks.log.jsonl           one or more files via --hooks-log
@@ -21,7 +21,7 @@ raw findings count.
 Usage:
   attribution.py --window 20 [--since-ts EPOCH] [--repo-match fundamentals]
                  [--state-dir ~/.no-mistakes] [--hooks-log PATH ...]
-                 [--sessions 10] [--out summary.json] [--embed-into docs/harness/scorecard.html]
+                 [--sessions 10] [--out summary.json]
 """
 import argparse
 import json
@@ -35,8 +35,6 @@ SCHEMA_VERSION = 1
 OWNERS = ("disposition", "gate_error", "decomposition", "harness_load")
 CLASSES = ("correctness", "scope", "docs", "style", "missing-test", "perf", "rule-violation")
 LINKED_ONLY_DOCS = ("python/readme", "syslab/cache/readme", "syslab/ratelimit/readme", "exercises/readme", "context.md")
-EMBED_RE = re.compile(
-    r'(<script type="application/json" id="summary">).*?(</script>)', re.S)
 
 CLASS_RULES = (  # first match wins; order matters
     ("rule-violation", re.compile(r"AGENTS\.md|\.claude/rules|reference solution|owner.?s exercises|\brule\b.*\bviolat", re.I)),
@@ -107,7 +105,9 @@ def pick_runs(conn, repo_match, window, since_ts):
 
 
 def run_findings(conn, run_id, warnings):
-    """Distinct findings per run: first round in which an id+file appears, with whether it was selected."""
+    """Distinct findings per run: first round in which an id+file+description appears, with whether it was selected.
+
+    Ids are numbered per round (review-1 again in round 2), so the id alone never identifies a finding."""
     rows = conn.execute(
         "SELECT sr.step_name, r.round, r.findings_json, r.selected_finding_ids FROM step_rounds r "
         "JOIN step_results sr ON sr.id = r.step_result_id WHERE sr.run_id = ? "
@@ -125,7 +125,7 @@ def run_findings(conn, run_id, warnings):
             warnings.append({"source": "state.sqlite", "run": run_id, "problem": "unparseable findings_json"})
             continue
         for f in findings:
-            key = (step, f.get("id"), f.get("file"))
+            key = (step, f.get("id"), f.get("file"), f.get("description"))
             if key in seen:
                 continue
             seen.add(key)
@@ -232,23 +232,12 @@ def main(argv=None):
     ap.add_argument("--state-dir", default=os.path.expanduser("~/.no-mistakes"))
     ap.add_argument("--hooks-log", action="append", default=[])
     ap.add_argument("--out")
-    ap.add_argument("--embed-into", help="scorecard HTML whose summary block is replaced")
     args = ap.parse_args(argv)
     summary = build(args)
     text = json.dumps(summary, indent=2, sort_keys=True)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as fh:
             fh.write(text + "\n")
-    if args.embed_into:
-        with open(args.embed_into, "r", encoding="utf-8") as fh:
-            page = fh.read()
-        if not EMBED_RE.search(page):
-            print("no summary block in %s" % args.embed_into, file=sys.stderr)
-            return 2
-        safe = text.replace("</", "<\\/")
-        page = EMBED_RE.sub(lambda m: m.group(1) + "\n" + safe + "\n" + m.group(2), page, count=1)
-        with open(args.embed_into, "w", encoding="utf-8") as fh:
-            fh.write(page)
     if not args.out:
         print(text)
     return 0

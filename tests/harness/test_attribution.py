@@ -1,7 +1,7 @@
 """Tests for scripts/harness/attribution.py on a fixture of three fake no-mistakes runs.
 
 Allowed case: the counts below are asserted exactly and a corrupted hook-log line is reported, not fatal.
-Blocked case: a missing state file or a malformed embed target fails loudly instead of emitting numbers;
+Blocked case: a missing state file fails loudly instead of emitting numbers;
 the inputs are byte-identical after a run and test.log is never opened.
 
 Run: tests/harness/run.sh
@@ -123,6 +123,18 @@ class AllowedCases(Fixture):
         self.assertEqual(s["pushes"], 2)
         self.assertEqual({r["run"]: r["fix_rounds"] for r in s["runs"]}, {"A": 1, "B": 0, "C": 0})
 
+    def test_ids_reused_across_rounds_for_different_findings_are_all_counted(self):
+        self.add_run("D", 500, [
+            (1, [finding("review-1", "auto-fix", "Hook skips the check", file="h.sh")], ["review-1"]),
+            (2, [finding("review-1", "auto-fix", "Hook logs the wrong decision", file="h.sh"),
+                 finding("review-2", "auto-fix", "Hook misses a flag", file="h.sh")], ["review-1"])])
+        s = self.summary(window=1)
+        self.assertEqual(s["runs"][0]["run"], "D")
+        self.assertEqual(s["runs"][0]["findings"], 3)
+        self.assertEqual(s["findings_total"], 3)
+        self.assertEqual(s["findings_by_owner"]["disposition"], 2)
+        self.assertEqual(s["findings_by_owner"]["gate_error"], 1)
+
     def test_corrupted_hook_line_is_reported_not_fatal(self):
         s = self.summary()
         self.assertEqual(s["hooks"]["corrupt_lines"], 1)
@@ -192,27 +204,6 @@ class BlockedCases(Fixture):
     def test_missing_state_fails_loudly(self):
         with self.assertRaises(sqlite3.OperationalError):
             self.summary(state_dir=os.path.join(self.tmp.name, "nowhere"))
-
-    def test_embed_target_without_block_exits_2(self):
-        page = os.path.join(self.tmp.name, "p.html")
-        with open(page, "w") as fh:
-            fh.write("<html></html>")
-        rc = attribution.main(["--window", "3", "--state-dir", self.state, "--embed-into", page,
-                               "--out", os.path.join(self.tmp.name, "o.json")])
-        self.assertEqual(rc, 2)
-
-    def test_embed_replaces_the_block_in_place(self):
-        page = os.path.join(self.tmp.name, "p.html")
-        with open(page, "w") as fh:
-            fh.write('<p>x</p><script type="application/json" id="summary">{}</script><p>y</p>')
-        rc = attribution.main(["--window", "3", "--state-dir", self.state, "--embed-into", page,
-                               "--out", os.path.join(self.tmp.name, "o.json")])
-        self.assertEqual(rc, 0)
-        with open(page) as fh:
-            body = fh.read()
-        self.assertTrue(body.startswith("<p>x</p>") and body.endswith("<p>y</p>"))
-        start = body.index('id="summary">') + len('id="summary">')
-        self.assertEqual(json.loads(body[start:body.index("</script>")])["window"]["runs"], 3)
 
 
 if __name__ == "__main__":
