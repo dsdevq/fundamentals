@@ -37,3 +37,14 @@ jobs:
           else
             echo "no exercises tests yet"
           fi
+  harness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instruction files are a short pointer with live links
+        run: python3 scripts/harness/check_instructions.py
+      - name: Harness tests (each gate in both directions)
+        run: tests/harness/run.sh
