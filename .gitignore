@@ -1,2 +1,7 @@
 __pycache__/
 *.pyc
+.devclaw/.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/

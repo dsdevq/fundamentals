@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Runs the checks CI runs (.github/workflows/python.yml, then hooks.yml), in CI's order; stops at the first red step.
+# Installs into a venv under .devclaw/.venv (pip cache kept there too), so nothing is written outside the working tree.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+root=$(pwd)
+
+py=$(command -v python3.12 || command -v python3)
+venv="$root/.devclaw/.venv"
+export PIP_CACHE_DIR="$venv/pip-cache" PIP_DISABLE_PIP_VERSION_CHECK=1
+[ -x "$venv/bin/python" ] || "$py" -m venv "$venv"
+export PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv"
+
+step() { echo "==> $*"; }
+
+# python.yml / test (working-directory: python)
+(
+  cd "$root/python"
+  step "python: pip install -e .[dev]"; pip install -q -e ".[dev]"
+  step "python: ruff check";            ruff check .
+  step "python: ruff format --check";   ruff format --check .
+  step "python: mypy";                  mypy
+  step "python: pytest";                pytest
+)
+
+# python.yml / exercises (working-directory: exercises)
+(
+  cd "$root/exercises"
+  step "exercises: pytest (only when tests exist)"
+  if ls tests/test_*.py >/dev/null 2>&1; then
+    pip install -q pytest
+    pytest
+  else
+    echo "no exercises tests yet"
+  fi
+)
+
+# python.yml / harness (repo root)
+step "harness: check_instructions"; python3 scripts/harness/check_instructions.py
+step "harness: tests";              tests/harness/run.sh
+
+# hooks.yml / hooks (repo root)
+step "hooks: tests";                tests/hooks/run.sh
+
+echo "verify: all CI checks passed"
