@@ -2,16 +2,16 @@ import math
 
 import pytest
 
-from syslab.clock import ManualClock
+from syslab.clock import ManualClock, SkewedClock
 from syslab.ratelimit import SlidingWindowLimiter
 
 
-def test_allows_limit_then_rejects():
+def test_allows_limit_then_rejects() -> None:
     w = SlidingWindowLimiter(3, 10, clock=ManualClock())
     assert [w.allow() for _ in range(4)] == [True, True, True, False]
 
 
-def test_boundary_request_leaves_window_exactly_at_t_plus_window():
+def test_boundary_request_leaves_window_exactly_at_t_plus_window() -> None:
     clock = ManualClock()
     w = SlidingWindowLimiter(1, 10, clock=clock)
     assert w.allow()
@@ -21,7 +21,7 @@ def test_boundary_request_leaves_window_exactly_at_t_plus_window():
     assert w.allow()
 
 
-def test_is_exact_across_a_fixed_window_boundary():
+def test_is_exact_across_a_fixed_window_boundary() -> None:
     # A fixed window of 10s would allow 3 at t=9 and 3 more at t=11 (6 in 2s). Not here.
     clock = ManualClock()
     w = SlidingWindowLimiter(3, 10, clock=clock)
@@ -33,7 +33,7 @@ def test_is_exact_across_a_fixed_window_boundary():
     assert w.allow()
 
 
-def test_rejected_requests_are_not_recorded():
+def test_rejected_requests_are_not_recorded() -> None:
     clock = ManualClock()
     w = SlidingWindowLimiter(1, 10, clock=clock)
     assert w.allow()
@@ -43,14 +43,14 @@ def test_rejected_requests_are_not_recorded():
     assert w.allow()
 
 
-def test_limit_zero_and_one():
+def test_limit_zero_and_one() -> None:
     assert not SlidingWindowLimiter(0, 1, clock=ManualClock()).allow()
     assert SlidingWindowLimiter(0, 1, clock=ManualClock()).retry_after() == math.inf
     w = SlidingWindowLimiter(1, 1, clock=ManualClock())
     assert w.allow() and not w.allow()
 
 
-def test_retry_after():
+def test_retry_after() -> None:
     clock = ManualClock()
     w = SlidingWindowLimiter(1, 10, clock=clock)
     assert w.retry_after() == 0
@@ -59,7 +59,7 @@ def test_retry_after():
     assert w.retry_after() == pytest.approx(6)
 
 
-def test_clock_backwards_freezes_time_and_never_loosens():
+def test_clock_backwards_freezes_time_and_never_loosens() -> None:
     clock = ManualClock(100)
     w = SlidingWindowLimiter(2, 10, clock=clock)
     assert w.allow() and w.allow()
@@ -71,7 +71,7 @@ def test_clock_backwards_freezes_time_and_never_loosens():
     assert w.allow()
 
 
-def test_memory_is_bounded_by_limit():
+def test_memory_is_bounded_by_limit() -> None:
     clock = ManualClock()
     w = SlidingWindowLimiter(5, 10, clock=clock)
     for i in range(1000):
@@ -80,8 +80,16 @@ def test_memory_is_bounded_by_limit():
     assert len(w._stamps) <= 5
 
 
-def test_invalid_args():
+def test_invalid_args() -> None:
     with pytest.raises(ValueError):
         SlidingWindowLimiter(-1, 1)
     with pytest.raises(ValueError):
         SlidingWindowLimiter(1, 0)
+
+
+def test_forward_skew_expires_the_window_early_and_lets_a_burst_through() -> None:
+    clock = SkewedClock(ManualClock())
+    w = SlidingWindowLimiter(2, 10, clock=clock)
+    assert w.allow() and w.allow() and not w.allow()
+    clock.skew(+3600)  # a wall-clock step forward: every logged request looks ancient
+    assert w.allow() and w.allow()

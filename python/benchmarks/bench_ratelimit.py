@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from typing import Any
 
 from syslab.clock import ManualClock
 from syslab.ratelimit import SlidingWindowLimiter, TokenBucket
@@ -10,7 +11,7 @@ from syslab.ratelimit import SlidingWindowLimiter, TokenBucket
 N = 500_000
 
 
-def bench(label: str, limiter, clock: ManualClock) -> None:
+def bench(label: str, limiter: Any, clock: ManualClock) -> None:
     allowed = 0
     start = time.perf_counter()
     for _ in range(N):

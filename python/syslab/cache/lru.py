@@ -13,7 +13,7 @@ from __future__ import annotations
 import threading
 from collections import OrderedDict
 from collections.abc import Callable, Hashable
-from typing import Any
+from typing import Any, cast
 
 from syslab.clock import Clock, monotonic
 
@@ -118,23 +118,25 @@ class LRUCache[K: Hashable, V]:
         With ``single_flight=True`` concurrent misses for one key share a single loader call.
         With ``False`` every concurrent miss calls the loader: the thundering herd.
         """
-        value = self.get(key, _MISSING)
-        if value is not _MISSING:
-            return value
+        cached = self.get(key, _MISSING)  # _MISSING is the "no entry" sentinel, not a V
+        if cached is not _MISSING:
+            return cast(V, cached)
         if not single_flight:
-            value = loader(key)
-            self.put(key, value)
-            return value
+            loaded = loader(key)
+            self.put(key, loaded)
+            return loaded
 
         with self._lock:
-            flight = self._inflight.get(key)
-            leader = flight is None
-            if leader:
+            existing = self._inflight.get(key)
+            leader = existing is None
+            if existing is None:
                 entry = self._data.get(key)
                 if entry is not None and not self._is_expired(entry[1]):
                     self._touch(key)
                     return entry[0]
-                flight = self._inflight[key] = _Flight()
+                flight = self._inflight[key] = _Flight[V]()
+            else:
+                flight = existing
         if not leader:
             flight.done.wait()
             if flight.error is not None:
