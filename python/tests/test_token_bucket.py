@@ -6,12 +6,12 @@ from syslab.clock import ManualClock
 from syslab.ratelimit import TokenBucket
 
 
-def test_starts_full_allows_burst_then_rejects():
+def test_starts_full_allows_burst_then_rejects() -> None:
     b = TokenBucket(3, 1, clock=ManualClock())
     assert [b.allow() for _ in range(4)] == [True, True, True, False]
 
 
-def test_refills_at_rate_and_caps_at_capacity():
+def test_refills_at_rate_and_caps_at_capacity() -> None:
     clock = ManualClock()
     b = TokenBucket(3, 2, clock=clock)  # 2 tokens/s
     for _ in range(3):
@@ -22,7 +22,7 @@ def test_refills_at_rate_and_caps_at_capacity():
     assert b.tokens == 3  # never above capacity: idle time cannot be banked
 
 
-def test_boundary_exactly_enough_time_for_one_token():
+def test_boundary_exactly_enough_time_for_one_token() -> None:
     clock = ManualClock()
     b = TokenBucket(1, 1, clock=clock)
     assert b.allow()
@@ -32,14 +32,14 @@ def test_boundary_exactly_enough_time_for_one_token():
     assert b.allow()
 
 
-def test_capacity_zero_never_allows():
+def test_capacity_zero_never_allows() -> None:
     clock = ManualClock()
     b = TokenBucket(0, 100, clock=clock)
     clock.advance(10)
     assert not b.allow()
 
 
-def test_capacity_one():
+def test_capacity_one() -> None:
     clock = ManualClock()
     b = TokenBucket(1, 1, clock=clock)
     assert b.allow() and not b.allow()
@@ -47,14 +47,14 @@ def test_capacity_one():
     assert b.allow()
 
 
-def test_cost_larger_than_capacity_is_never_allowed():
+def test_cost_larger_than_capacity_is_never_allowed() -> None:
     b = TokenBucket(2, 1, clock=ManualClock())
     assert not b.allow(3)
     assert b.retry_after(3) == math.inf
     assert b.allow(2)
 
 
-def test_retry_after():
+def test_retry_after() -> None:
     clock = ManualClock()
     b = TokenBucket(2, 4, clock=clock)
     b.allow(2)
@@ -63,7 +63,7 @@ def test_retry_after():
     assert b.retry_after() == 0
 
 
-def test_clock_backwards_grants_nothing_and_does_not_freeze():
+def test_clock_backwards_grants_nothing_and_does_not_freeze() -> None:
     clock = ManualClock(100)
     b = TokenBucket(5, 1, clock=clock)
     for _ in range(5):
@@ -74,7 +74,7 @@ def test_clock_backwards_grants_nothing_and_does_not_freeze():
     assert b.allow() and b.allow() and not b.allow()
 
 
-def test_forward_jump_refills_fully_clock_skew_hazard():
+def test_forward_jump_refills_fully_clock_skew_hazard() -> None:
     clock = ManualClock()
     b = TokenBucket(5, 1, clock=clock)
     for _ in range(5):
@@ -83,8 +83,18 @@ def test_forward_jump_refills_fully_clock_skew_hazard():
     assert b.tokens == 5  # the whole burst is available again
 
 
-def test_invalid_args():
+def test_invalid_args() -> None:
     with pytest.raises(ValueError):
         TokenBucket(-1, 1)
     with pytest.raises(ValueError):
         TokenBucket(1, -1)
+
+
+def test_rejected_clients_all_retry_at_one_instant_and_mostly_fail_again() -> None:
+    clock = ManualClock()
+    b = TokenBucket(10, 10, clock=clock)
+    for _ in range(10):
+        b.allow()
+    clock.advance(b.retry_after())  # every rejected client was told the same wait
+    clients = 1000
+    assert sum(b.allow() for _ in range(clients)) == 1

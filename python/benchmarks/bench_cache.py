@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import random
 import time
+from collections.abc import Callable
 
 from syslab.cache import LRUCache
 from syslab.cache.faults import EvictsMostRecent, ForgetsToTouch
@@ -11,7 +12,7 @@ from syslab.cache.faults import EvictsMostRecent, ForgetsToTouch
 N = 200_000
 
 
-def timed(label: str, fn) -> None:
+def timed(label: str, fn: Callable[[], object]) -> None:
     start = time.perf_counter()
     fn()
     elapsed = time.perf_counter() - start
@@ -24,12 +25,14 @@ def zipf_keys(n: int, universe: int) -> list[int]:
     return rng.choices(range(universe), weights=weights, k=n)
 
 
-def hit_rate(cache_cls, keys: list[int], capacity: int) -> float:
+def hit_rate(
+    cache_cls: Callable[[int], LRUCache[int, int]], keys: list[int], capacity: int
+) -> float:
     c = cache_cls(capacity)
     for k in keys:
         if c.get(k) is None:
             c.put(k, k)
-    return c.hits / (c.hits + c.misses)
+    return float(c.hits / (c.hits + c.misses))
 
 
 def main() -> None:
@@ -40,9 +43,19 @@ def main() -> None:
     rng = random.Random(2)
     keys = [rng.randrange(10_000) for _ in range(N)]
     timed("get, 100% hits", lambda: [c.get(k) for k in keys])  # list-comp overhead included
-    timed("put, steady-state eviction", lambda: [c.put(k + 10_000, k) for k in keys])
+
+    def put_evicting() -> None:
+        for k in keys:
+            c.put(k + 10_000, k)
+
+    timed("put, steady-state eviction", put_evicting)
     ttl = LRUCache[int, int](10_000, ttl=60)
-    timed("put with TTL", lambda: [ttl.put(k, k) for k in keys])
+
+    def put_ttl() -> None:
+        for k in keys:
+            ttl.put(k, k)
+
+    timed("put with TTL", put_ttl)
 
     print("\n== hit rate on a skewed (Zipf) workload, capacity 100 of 10,000 keys ==")
     ks = zipf_keys(N, 10_000)

@@ -18,6 +18,7 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: ruff format --check .
+      - run: mypy
       - run: pytest
   exercises:
     runs-on: ubuntu-latest

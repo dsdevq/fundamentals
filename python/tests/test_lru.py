@@ -7,7 +7,7 @@ from syslab.cache.faults import EvictsMostRecent, ForgetsToTouch
 from syslab.clock import ManualClock
 
 
-def test_basic_get_put_and_miss_default():
+def test_basic_get_put_and_miss_default() -> None:
     c = LRUCache[str, int](2)
     c.put("a", 1)
     assert c.get("a") == 1
@@ -15,7 +15,7 @@ def test_basic_get_put_and_miss_default():
     assert c.get("zzz", -1) == -1
 
 
-def test_evicts_least_recently_used():
+def test_evicts_least_recently_used() -> None:
     c = LRUCache[str, int](2)
     c.put("a", 1)
     c.put("b", 2)
@@ -26,7 +26,7 @@ def test_evicts_least_recently_used():
     assert c.evictions == 1
 
 
-def test_overwrite_refreshes_recency_and_does_not_evict():
+def test_overwrite_refreshes_recency_and_does_not_evict() -> None:
     c = LRUCache[str, int](2)
     c.put("a", 1)
     c.put("b", 2)
@@ -36,13 +36,13 @@ def test_overwrite_refreshes_recency_and_does_not_evict():
     assert c.get("a") == 10 and "b" not in c
 
 
-def test_capacity_zero_stores_nothing():
+def test_capacity_zero_stores_nothing() -> None:
     c = LRUCache[str, int](0)
     c.put("a", 1)
     assert len(c) == 0 and c.get("a") is None and c.evictions == 0
 
 
-def test_capacity_one_keeps_only_latest():
+def test_capacity_one_keeps_only_latest() -> None:
     c = LRUCache[str, int](1)
     c.put("a", 1)
     c.put("b", 2)
@@ -51,16 +51,16 @@ def test_capacity_one_keeps_only_latest():
     assert c.get("b") == 3 and c.evictions == 1
 
 
-def test_negative_capacity_and_bad_ttl_rejected():
+def test_negative_capacity_and_bad_ttl_rejected() -> None:
     with pytest.raises(ValueError):
         LRUCache(-1)
     with pytest.raises(ValueError):
         LRUCache(1, ttl=0)
     with pytest.raises(ValueError):
-        LRUCache(1).put("a", 1, ttl=-1)
+        LRUCache[str, int](1).put("a", 1, ttl=-1)
 
 
-def test_ttl_boundary_alive_just_before_expired_exactly_at():
+def test_ttl_boundary_alive_just_before_expired_exactly_at() -> None:
     clock = ManualClock()
     c = LRUCache[str, int](2, ttl=10, clock=clock)
     c.put("a", 1)
@@ -71,7 +71,7 @@ def test_ttl_boundary_alive_just_before_expired_exactly_at():
     assert c.expirations == 1 and len(c) == 0
 
 
-def test_per_entry_ttl_overrides_default_and_none_means_forever():
+def test_per_entry_ttl_overrides_default_and_none_means_forever() -> None:
     clock = ManualClock()
     c = LRUCache[str, int](3, ttl=10, clock=clock)
     c.put("short", 1, ttl=1)
@@ -85,7 +85,7 @@ def test_per_entry_ttl_overrides_default_and_none_means_forever():
     assert c.get("forever") == 3
 
 
-def test_get_does_not_extend_ttl_but_put_does():
+def test_get_does_not_extend_ttl_but_put_does() -> None:
     clock = ManualClock()
     c = LRUCache[str, int](2, ttl=10, clock=clock)
     c.put("a", 1)
@@ -100,7 +100,7 @@ def test_get_does_not_extend_ttl_but_put_does():
     assert c.get("a") == 2
 
 
-def test_expired_entries_occupy_capacity_until_touched_or_purged():
+def test_expired_entries_occupy_capacity_until_touched_or_purged() -> None:
     clock = ManualClock()
     c = LRUCache[str, int](2, ttl=1, clock=clock)
     c.put("a", 1)
@@ -111,7 +111,7 @@ def test_expired_entries_occupy_capacity_until_touched_or_purged():
     assert len(c) == 0
 
 
-def test_contains_respects_ttl_and_does_not_change_recency():
+def test_contains_respects_ttl_and_does_not_change_recency() -> None:
     clock = ManualClock()
     c = LRUCache[str, int](2, ttl=10, clock=clock)
     c.put("a", 1)
@@ -123,7 +123,7 @@ def test_contains_respects_ttl_and_does_not_change_recency():
     assert "b" not in c
 
 
-def test_clock_going_backwards_extends_lifetime_documented_behaviour():
+def test_clock_going_backwards_extends_lifetime_documented_behaviour() -> None:
     clock = ManualClock(100)
     c = LRUCache[str, int](1, ttl=10, clock=clock)
     c.put("a", 1)  # expires at 110
@@ -134,7 +134,7 @@ def test_clock_going_backwards_extends_lifetime_documented_behaviour():
     assert c.get("a") is None
 
 
-def test_delete():
+def test_delete() -> None:
     c = LRUCache[str, int](2)
     c.put("a", 1)
     assert c.delete("a") is True
@@ -144,7 +144,7 @@ def test_delete():
 # -- fault-injection variants ---------------------------------------------------------------
 
 
-def test_evicts_most_recent_variant_loses_the_hot_key():
+def test_evicts_most_recent_variant_loses_the_hot_key() -> None:
     good, bad = LRUCache[str, int](2), EvictsMostRecent[str, int](2)
     for c in (good, bad):
         c.put("old", 1)
@@ -155,7 +155,7 @@ def test_evicts_most_recent_variant_loses_the_hot_key():
     assert bad.get("hot") is None and bad.get("old") == 1  # the hot key was the victim
 
 
-def test_forgets_to_touch_variant_is_fifo():
+def test_forgets_to_touch_variant_is_fifo() -> None:
     c = ForgetsToTouch[str, int](2)
     c.put("a", 1)
     c.put("b", 2)
@@ -199,15 +199,15 @@ def _herd(single_flight: bool, n: int = 8) -> int:
     return calls
 
 
-def test_single_flight_collapses_concurrent_misses_to_one_load():
+def test_single_flight_collapses_concurrent_misses_to_one_load() -> None:
     assert _herd(single_flight=True) == 1
 
 
-def test_without_single_flight_every_concurrent_miss_hits_the_backend():
+def test_without_single_flight_every_concurrent_miss_hits_the_backend() -> None:
     assert _herd(single_flight=False) > 1
 
 
-def test_loader_error_propagates_to_waiters_and_is_not_cached():
+def test_loader_error_propagates_to_waiters_and_is_not_cached() -> None:
     cache = LRUCache[str, int](2)
 
     def boom(key: str) -> int:
@@ -218,13 +218,13 @@ def test_loader_error_propagates_to_waiters_and_is_not_cached():
     assert cache.get_or_load("k", lambda k: 7) == 7  # next caller retries
 
 
-def test_single_flight_rechecks_cache_when_leader_finished_after_our_miss():
+def test_single_flight_rechecks_cache_when_leader_finished_after_our_miss() -> None:
     class StaleFirstLookup(LRUCache[str, int]):
         def __init__(self) -> None:
             super().__init__(2)
             self._stale = True
 
-        def get(self, key, default=None):
+        def get(self, key: str, default: int | None = None) -> int | None:
             if self._stale:
                 self._stale = False
                 return default

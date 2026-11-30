@@ -18,7 +18,7 @@ from syslab.cache.faults import EvictsMostRecent, ForgetsToTouch
 from syslab.clock import ManualClock, SkewedClock
 
 
-def loop_workload(cache) -> None:
+def loop_workload(cache: LRUCache[int, str]) -> None:
     """A hot key (0) read between every cold write: the textbook LRU-friendly pattern."""
     cache.put(0, "hot")
     for cold in range(1, 50):

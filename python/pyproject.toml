@@ -11,7 +11,7 @@ requires-python = ">=3.12"
 dependencies = []  # standard library only at runtime
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.6"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10"]
 
 [tool.setuptools.packages.find]
 include = ["syslab*"]
@@ -19,6 +19,15 @@ include = ["syslab*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+addopts = "-ra"
+# Warnings are failures: a DeprecationWarning, a ResourceWarning or an unraisable error in a
+# thread fails the run instead of scrolling past.
+filterwarnings = ["error"]
+
+[tool.mypy]
+strict = true
+files = ["syslab", "tests", "demos", "benchmarks"]
+warn_unreachable = true
 
 [tool.ruff]
 line-length = 100
