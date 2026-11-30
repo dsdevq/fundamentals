@@ -116,7 +116,9 @@ class GitGuardTests(HookCase):
         for cmd in ("git push origin main", "git push --force", "git reset --hard HEAD~1", "git clean -fd",
                     "git clean -df", "git clean -xdf", "git clean -xfd", "git clean --force", "git clean -n -f",
                     "git branch -D old", "git checkout .", "git checkout -- .", "git restore .",
-                    "git restore --staged --worktree .", "git checkout . && ls"):
+                    "git restore --staged --worktree .", "git checkout . && ls",
+                    "git checkout ./", "git checkout -- ./", "git checkout ./*", "git restore ./",
+                    "git restore -- ./*", "git restore .\t", "git checkout .;ls", "(git restore .)"):
             with self.subTest(cmd):
                 r = self.run_bash(cmd)
                 self.assertEqual(r.returncode, 2)

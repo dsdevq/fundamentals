@@ -122,10 +122,16 @@ class StopHookTests(StopCase):
 
     def test_missing_tools_skip_the_half_instead_of_blocking(self):
         self.write("python/syslab/new.py")
-        r = self.run_stop(python=self.stub("notools", "exit 3"))
+        r = self.run_stop(python=self.stub("notools", "exit 77"))
         self.assertEqual(r.returncode, 0)
         self.assertIn("skipped", r.stderr)
         self.assertEqual(self.last_log()["decision"], "warn:tools-missing")
+
+    def test_a_tool_internal_error_exit_code_is_red_not_skipped(self):
+        self.write("python/syslab/new.py")
+        r = self.run_stop(python=self.stub("pytest-internal-error", "exit 3"))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("python half is red (exit 3)", r.stderr)
 
     def test_a_hung_half_is_killed_and_counts_as_red(self):
         self.write("python/syslab/new.py")

@@ -24,9 +24,9 @@ import hooklib
 
 ROOT = os.environ.get("FUND_STOP_ROOT") or hooklib.ROOT
 SUMMARY_LINES = 20
-HALF_TIMEOUT = int(os.environ.get("FUND_STOP_HALF_TIMEOUT") or 300)  # three halves stay under the hook timeout in settings.json
+HALF_TIMEOUT = int(os.environ.get("FUND_STOP_HALF_TIMEOUT") or 250)  # 3 halves x 250s = 750s, under the 900s hook timeout in settings.json
 ERROR_RE = re.compile(r"error|fail|\bE\d{3}\b|\bF\d{3}\b|Traceback|assert", re.I)
-SKIPPED = 3  # exit code a half uses for "my tools are not installed here"
+SKIPPED = 77  # exit code a half uses for "my tools are not installed here"; no tool a half runs exits 77
 
 PY = 'PY=python3; [ -x .venv/bin/python ] && PY="$PWD/.venv/bin/python"'
 PYTHON_CMD = (
