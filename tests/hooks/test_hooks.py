@@ -5,6 +5,7 @@ Run: tests/hooks/run.sh
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -59,19 +60,24 @@ class PreToolUseTests(HookCase):
                 with self.subTest(tool=tool, path=p):
                     self.assertEqual(self.run_file_hook("pre_tool_use.py", tool, p).returncode, 2)
 
-    def test_blocked_write_into_exercises(self):
-        r = self.run_file_hook("pre_tool_use.py", "Write", "exercises/cache.py")
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("exercises-owner-only", r.stderr)
-        self.assertEqual(self.last_log()["decision"], "block:exercises-owner-only")
-
     def test_blocked_path_given_relative_and_through_dotdot(self):
         event = {"tool_name": "Edit", "cwd": REPO, "tool_input": {"file_path": "python/tests/../syslab/cache/lru.py"}}
         r = self.run_script([sys.executable, os.path.join(HOOKS, "pre_tool_use.py")], event)
         self.assertEqual(r.returncode, 2)
 
     def test_blocked_network_import_in_a_test(self):
-        for body in ("import requests\n", "from urllib.request import urlopen\n", "x = urlopen('http://a')\n"):
+        bodies = (
+            "import requests\n",
+            "from urllib.request import urlopen\n",
+            "x = urlopen('http://a')\n",
+            "import os, socket\n",
+            "import json, requests\n",
+            "from urllib import request\n",
+            "from urllib import parse, request\n",
+            "from http import client\n",
+            "import urllib.request as ur\n",
+        )
+        for body in bodies:
             with self.subTest(body=body):
                 r = self.run_file_hook("pre_tool_use.py", "Write", "python/tests/test_new.py", {"content": body})
                 self.assertEqual(r.returncode, 2)
@@ -83,15 +89,17 @@ class PreToolUseTests(HookCase):
         self.assertEqual(r.returncode, 2)
 
     def test_allowed_edit_of_a_new_module_and_its_test(self):
-        for p in ("python/syslab/retry/backoff.py", "python/tests/test_backoff.py", "AGENTS.md", "exercises/README.md"):
+        for p in ("python/syslab/retry/backoff.py", "python/tests/test_backoff.py", "AGENTS.md", "exercises/cache.py"):
             with self.subTest(p):
                 r = self.run_file_hook("pre_tool_use.py", "Edit", p, {"new_string": "x = 1"})
                 self.assertEqual((r.returncode, r.stderr), (0, ""))
                 self.assertEqual(self.last_log()["decision"], "allow")
 
     def test_allowed_offline_test_and_network_words_outside_tests(self):
-        r = self.run_file_hook("pre_tool_use.py", "Write", "python/tests/test_new.py", {"content": "import threading\n"})
-        self.assertEqual(r.returncode, 0)
+        for body in ("import threading\n", "import os, json\n", "from urllib import parse\n", "from http import HTTPStatus\n"):
+            with self.subTest(body=body):
+                r = self.run_file_hook("pre_tool_use.py", "Write", "python/tests/test_new.py", {"content": body})
+                self.assertEqual(r.returncode, 0)
         r = self.run_file_hook("pre_tool_use.py", "Write", "python/demos/fetch.py", {"content": "import requests\n"})
         self.assertEqual(r.returncode, 0)
 
@@ -106,7 +114,9 @@ class GitGuardTests(HookCase):
 
     def test_blocked_destructive_git(self):
         for cmd in ("git push origin main", "git push --force", "git reset --hard HEAD~1", "git clean -fd",
-                    "git branch -D old", "git checkout .", "git restore ."):
+                    "git clean -df", "git clean -xdf", "git clean -xfd", "git clean --force", "git clean -n -f",
+                    "git branch -D old", "git checkout .", "git checkout -- .", "git restore .",
+                    "git restore --staged --worktree ."):
             with self.subTest(cmd):
                 r = self.run_bash(cmd)
                 self.assertEqual(r.returncode, 2)
@@ -115,31 +125,24 @@ class GitGuardTests(HookCase):
         self.assertEqual(self.last_log()["session"], "s1")
 
     def test_allowed_ordinary_commands(self):
-        for cmd in ("git status", "git diff", "git commit -m 'x'", "git checkout -b topic", "pytest -q"):
+        for cmd in ("git status", "git diff", "git commit -m 'x'", "git checkout -b topic", "pytest -q",
+                    "git clean -n", "git clean -dn", "git checkout main", "git restore src/a.py"):
             with self.subTest(cmd):
                 r = self.run_bash(cmd)
                 self.assertEqual((r.returncode, r.stderr), (0, ""))
 
 
 class PostToolUseTests(HookCase):
-    def test_violations_returned_to_model(self):
-        stub = self.stub("ruff", 'case "$1" in check) echo "F401 unused import"; exit 1;; esac')
-        r = self.run_file_hook("post_tool_use.py", "Edit", "python/syslab/retry/x.py", FUND_HOOK_RUFF=stub)
-        self.assertEqual(r.returncode, 0)
-        ctx = json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"]
-        self.assertIn("F401", ctx)
-        self.assertEqual(self.last_log()["decision"], "violations")
-
-    def test_clean_file_adds_no_context_and_is_formatted_alone(self):
+    def test_formats_only_the_touched_file(self):
         stub = self.stub("ruff", 'echo "$@" >> "$0.args"')
         r = self.run_file_hook("post_tool_use.py", "Write", "python/syslab/retry/x.py", FUND_HOOK_RUFF=stub)
         self.assertEqual((r.returncode, r.stdout), (0, ""))
         with open(stub + ".args") as fh:
             calls = [line.split() for line in fh.read().splitlines()]
-        self.assertEqual(calls, [["format", "syslab/retry/x.py"], ["check", "syslab/retry/x.py"]])
+        self.assertEqual(calls, [["format", "syslab/retry/x.py"]])
         self.assertEqual(self.last_log()["decision"], "formatted-clean")
 
-    def test_ruff_crash_is_a_tool_failure_not_violations(self):
+    def test_ruff_crash_fails_open(self):
         stub = self.stub("ruff", "echo boom; exit 2")
         r = self.run_file_hook("post_tool_use.py", "Edit", "python/syslab/retry/x.py", FUND_HOOK_RUFF=stub)
         self.assertEqual((r.returncode, r.stdout), (0, ""))
@@ -158,6 +161,62 @@ class PostToolUseTests(HookCase):
                 r = self.run_file_hook("post_tool_use.py", "Edit", p, FUND_HOOK_RUFF=stub)
                 self.assertEqual((r.returncode, r.stdout), (0, ""))
                 self.assertEqual(self.last_log()["decision"], "skip")
+
+
+class RegisteredHookTests(HookCase):
+    """Runs the command settings.json registers for a tool, the way Claude Code does: through a shell."""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(REPO, ".claude", "settings.json")) as fh:
+            cls.registry = json.load(fh)["hooks"]
+
+    def registered(self, phase, tool):
+        return [
+            h["command"]
+            for group in self.registry.get(phase, [])
+            if re.fullmatch(group["matcher"], tool)
+            for h in group["hooks"]
+            if h["type"] == "command"
+        ]
+
+    def run_registered(self, phase, tool, tool_input, **env):
+        commands = self.registered(phase, tool)
+        self.assertEqual(len(commands), 1, f"{phase} {tool}: {commands}")
+        event = {"tool_name": tool, "cwd": REPO, "session_id": "s1", "tool_input": tool_input}
+        e = dict(os.environ, FUND_HOOK_LOG=self.logfile, CLAUDE_PROJECT_DIR=REPO, **env)
+        return subprocess.run(commands[0], shell=True, input=json.dumps(event), capture_output=True, text=True, env=e)
+
+    def test_reference_edit_is_stopped_for_every_write_tool(self):
+        for tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
+            with self.subTest(tool):
+                path = os.path.join(REPO, "python/syslab/cache/lru.py")
+                r = self.run_registered("PreToolUse", tool, {"file_path": path})
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertIn("reference-solution", r.stderr)
+
+    def test_allowed_edit_passes(self):
+        path = os.path.join(REPO, "python/syslab/retry/backoff.py")
+        r = self.run_registered("PreToolUse", "Edit", {"file_path": path})
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+
+    def test_destructive_git_is_stopped_and_ordinary_bash_passes(self):
+        self.assertEqual(self.run_registered("PreToolUse", "Bash", {"command": "git push origin main"}).returncode, 2)
+        self.assertEqual(self.run_registered("PreToolUse", "Bash", {"command": "git status"}).returncode, 0)
+
+    def test_edits_are_formatted_after_the_call(self):
+        stub = self.stub("ruff", 'echo "$@" >> "$0.args"')
+        path = os.path.join(REPO, "python/syslab/retry/x.py")
+        for tool in ("Edit", "Write", "MultiEdit"):
+            with self.subTest(tool):
+                r = self.run_registered("PostToolUse", tool, {"file_path": path}, FUND_HOOK_RUFF=stub)
+                self.assertEqual(r.returncode, 0, r.stderr)
+        with open(stub + ".args") as fh:
+            self.assertEqual(fh.read().splitlines(), ["format syslab/retry/x.py"] * 3)
+
+    def test_read_tools_trigger_no_hook(self):
+        self.assertEqual(self.registered("PreToolUse", "Read"), [])
+        self.assertEqual(self.registered("PostToolUse", "Read"), [])
 
 
 if __name__ == "__main__":

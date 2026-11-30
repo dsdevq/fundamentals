@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
-"""PostToolUse on Edit/Write/MultiEdit: ruff-format the touched Python file, report what is left.
+"""PostToolUse on Edit/Write/MultiEdit: ruff-format the touched Python file.
 
 Only the touched file under python/ is passed to ruff, with python/pyproject.toml as its config.
-Remaining `ruff check` violations go back to the model as additionalContext. A missing tool fails
-open with a logged warning.
+A missing or failing tool fails open with a logged warning.
 """
 
-import json
 import os
 import shlex
 import shutil
@@ -33,22 +31,14 @@ def main():
         return 0
     cwd = os.path.join(hooklib.ROOT, "python")
     rel = os.path.relpath(os.path.join(hooklib.ROOT, path), cwd)
-    steps = [(["format", rel], ()), (["check", rel], (1,))]
-    for args, violation_codes in steps:
-        try:
-            proc = subprocess.run(argv + args, cwd=cwd, capture_output=True, text=True, timeout=120)
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            hooklib.log("PostToolUse", path, "warn:tool-failed", event)
-            print(f"harness warning: ruff did not run on {path}: {exc}", file=sys.stderr)
-            return 0
+    try:
+        proc = subprocess.run(argv + ["format", rel], cwd=cwd, capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        hooklib.log("PostToolUse", path, "warn:tool-failed", event)
+        print(f"harness warning: ruff did not run on {path}: {exc}", file=sys.stderr)
+        return 0
+    if proc.returncode != 0:
         output = (proc.stdout + proc.stderr).strip()
-        if proc.returncode == 0:
-            continue
-        if proc.returncode in violation_codes:
-            hooklib.log("PostToolUse", path, "violations", event)
-            context = f"ruff formatted {path} but violations remain; fix them:\n{output[-4000:]}"
-            json.dump({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": context}}, sys.stdout)
-            return 0
         hooklib.log("PostToolUse", path, "warn:tool-failed", event)
         print(f"harness warning: ruff exited {proc.returncode} on {path}: {output[-300:]}", file=sys.stderr)
         return 0

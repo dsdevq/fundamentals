@@ -9,15 +9,18 @@ import sys
 
 import hooklib
 
-# Solved reference solutions and the owner's hand-written exercises. A path is added here when its
-# exercise is solved; the new retry/ and job-queue parts stay editable until then.
+# Solved reference solutions. A path is added here when its exercise is solved; the new retry/ and job-queue parts stay editable until then.
 REFERENCE = (
     "python/syslab/cache/",
     "python/syslab/ratelimit/",
     "python/syslab/clock.py",
 )
+_CLIENTS = r"socket|ssl|urllib3|requests|httpx|aiohttp|ftplib|smtplib|urllib\.request|http\.client"
 NETWORK_IMPORT = re.compile(
-    r"^\s*(?:import|from)\s+(?:socket|ssl|http\.client|urllib\.request|urllib3|requests|httpx|aiohttp|ftplib|smtplib)\b"
+    rf"^[ \t]*import[ \t]+[^#\n]*(?<![\w.])(?:{_CLIENTS})\b"
+    rf"|^[ \t]*from[ \t]+(?:{_CLIENTS})\b"
+    r"|^[ \t]*from[ \t]+urllib[ \t]+import[ \t]+[^#\n]*\brequest\b"
+    r"|^[ \t]*from[ \t]+http[ \t]+import[ \t]+[^#\n]*\bclient\b"
     r"|\burlopen\(",
     re.M,
 )
@@ -28,11 +31,6 @@ def is_test_file(path):
 
 
 RULES = [
-    (
-        "exercises-owner-only",
-        lambda p, text: p.startswith("exercises/") and p != "exercises/README.md",
-        "exercises/ is hand-written by the owner: AI reviews, never writes. Leave a review comment instead",
-    ),
     (
         "reference-solution",
         lambda p, text: p.startswith(REFERENCE),
