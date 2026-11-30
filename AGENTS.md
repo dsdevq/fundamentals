@@ -44,6 +44,6 @@ A failure switch turns on one plausible bug (a single-method subclass in `syslab
 
 ## Harness
 
-`scripts/harness/check_instructions.py` fails when always-loaded instructions reach 100 lines or a
-link here is dead, or a rule in `.claude/rules/` has no live `paths:` filter; `tests/harness/run.sh` proves that gate in both directions. Detail goes in the
-folder it concerns, linked from here.
+`scripts/harness/check_instructions.py` fails when always-loaded instructions reach 100 lines, a link
+here is dead, or a rule in `.claude/rules/` has no live `paths:` filter; `tests/harness/run.sh` proves
+that gate in both directions. Detail goes in the folder it concerns, linked from here.
