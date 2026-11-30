@@ -15,6 +15,8 @@ Systems-fundamentals lab for interview prep. Python 3.12, standard library at ru
   the part you change ([cache](python/syslab/cache/README.md), [ratelimit](python/syslab/ratelimit/README.md)).
   Each holds the failure-mode and trade-off tables the tests pin.
 - Before touching `exercises/`: [exercises/README.md](exercises/README.md).
+- Rules per area load by path when you touch a matching file: `.claude/rules/` (cache, ratelimit,
+  python-tests, exercises). Read the matching one before reviewing or changing that area.
 - Before naming anything or answering "what is X": [CONTEXT.md](CONTEXT.md). Use its terms and skip the
   ones marked _Avoid_.
 
@@ -42,6 +44,6 @@ A failure switch turns on one plausible bug (a single-method subclass in `syslab
 
 ## Harness
 
-`scripts/harness/check_instructions.py` fails when always-loaded instructions reach 100 lines or a
-link here is dead; `tests/harness/run.sh` proves that gate in both directions. Detail goes in the
-folder it concerns, linked from here.
+`scripts/harness/check_instructions.py` fails when always-loaded instructions reach 100 lines, a link
+here is dead, or a rule in `.claude/rules/` has no live `paths:` filter; `tests/harness/run.sh` proves
+that gate in both directions. Detail goes in the folder it concerns, linked from here.

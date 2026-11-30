@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Check the always-loaded agent instructions: under 100 lines in total, no dead relative links.
+"""Check the agent instructions: always-loaded ones under 100 lines in total, no dead relative links,
+and every rule in .claude/rules/ scoped by a `paths:` filter whose globs match real files.
 
 Always-loaded = CLAUDE.md, AGENTS.md and every .claude/rules/*.md without a `paths:` front matter
 (a rule with `paths:` loads only when a matching file is touched). `@file` imports in CLAUDE.md are
@@ -7,6 +8,7 @@ followed once, so `@AGENTS.md` is counted a single time.
 
 Run: python3 scripts/harness/check_instructions.py [repo_root]   (exit 1 on any problem)
 """
+import glob
 import os
 import re
 import sys
@@ -25,6 +27,33 @@ def has_paths_filter(text):
         return False
     end = text.find("\n---", 4)
     return end != -1 and re.search(r"^paths:", text[4:end], re.M) is not None
+
+
+def path_globs(text):
+    """The globs listed under `paths:` in a rule's front matter."""
+    end = text.find("\n---", 4)
+    block = text[4:end] if text.startswith("---\n") and end != -1 else ""
+    found = re.search(r"^paths:\s*\n((?:[ \t]+-[^\n]*\n?)+)", block, re.M)
+    if not found:
+        return []
+    return [m.strip().strip("\"'") for m in re.findall(r"-\s*([^\n]+)", found.group(1))]
+
+
+def rule_problems(root):
+    """Rules must be path-scoped, and each glob must match at least one file (no dead filter)."""
+    problems = []
+    rules = os.path.join(root, ".claude", "rules")
+    for name in sorted(os.listdir(rules)) if os.path.isdir(rules) else []:
+        if not name.endswith(".md"):
+            continue
+        rel = f".claude/rules/{name}"
+        globs = path_globs(read(os.path.join(root, rel)))
+        if not globs:
+            problems.append(f"{rel}: add a `paths:` filter so the rule loads only where it applies")
+        for pattern in globs:
+            if not glob.glob(os.path.join(root, pattern), recursive=True):
+                problems.append(f"{rel}: paths filter {pattern} matches no file")
+    return problems
 
 
 def always_loaded(root):
@@ -65,7 +94,7 @@ def check(root):
         problems.append(f"always-loaded instructions are {total} lines ({', '.join(files)}); limit is under {LIMIT}")
     for rel in files:
         problems += dead_links(root, rel)
-    return problems
+    return problems + rule_problems(root)
 
 
 def main():

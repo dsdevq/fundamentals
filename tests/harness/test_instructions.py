@@ -65,6 +65,26 @@ class InstructionGate(unittest.TestCase):
         self.write("AGENTS.md", self.lines(60))
         self.write("CLAUDE.md", "@AGENTS.md\n")
         self.write(".claude/rules/cache.md", '---\npaths:\n  - "python/**"\n---\n' + self.lines(80))
+        self.write("python/a.py", "x = 1\n")
+        self.assertEqual(check_instructions.check(self.root), [])
+
+    # rules by concern
+    def test_blocked_rule_without_a_paths_filter(self):
+        self.write("AGENTS.md", "ok\n")
+        self.write(".claude/rules/everywhere.md", "no front matter\n")
+        problems = check_instructions.check(self.root)
+        self.assertEqual(problems, [".claude/rules/everywhere.md: add a `paths:` filter so the rule loads only where it applies"])
+
+    def test_blocked_rule_whose_paths_filter_matches_nothing(self):
+        self.write("AGENTS.md", "ok\n")
+        self.write(".claude/rules/old.md", '---\npaths:\n  - "python/gone/**"\n---\nbody\n')
+        self.assertEqual(check_instructions.check(self.root), [".claude/rules/old.md: paths filter python/gone/** matches no file"])
+
+    def test_allowed_rule_scoped_to_files_that_exist(self):
+        self.write("AGENTS.md", "ok\n")
+        self.write("python/syslab/cache/lru.py", "x = 1\n")
+        self.write(".claude/rules/cache.md", '---\npaths:\n  - "python/syslab/cache/**"\n  - "python/tests/*.py"\n---\nbody\n')
+        self.write("python/tests/t.py", "x = 1\n")
         self.assertEqual(check_instructions.check(self.root), [])
 
     # the real repo
