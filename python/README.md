@@ -15,9 +15,10 @@ Next milestone (not here yet): retry with backoff, idempotent job queue.
 ```sh
 cd python
 python3 -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"      # installs pytest and ruff
-pytest                       # tests
+pip install -e ".[dev]"      # installs pytest, ruff and mypy
+pytest                       # tests; warnings are errors
 ruff check . && ruff format --check .
+mypy                         # strict; config in pyproject.toml
 python benchmarks/bench_cache.py
 python benchmarks/bench_ratelimit.py
 python demos/cache_demo.py --switch wrong-victim      # failure switches, see part READMEs
@@ -29,6 +30,7 @@ python demos/ratelimit_demo.py --switch outage --fail closed
 - `syslab/clock.py` - the injectable clock. Every time-dependent class takes `clock=`.
   `ManualClock` (moves only when told, can go backwards) and `SkewedClock` (offset switch).
 - `tests/` - edge cases: capacity 0 and 1, TTL boundary, refill and burst, clock going backwards.
+  `test_gates.py` checks that ruff, mypy and warnings-as-errors each block a bad file.
 - `benchmarks/` - micro-benchmarks that print results. Absolute numbers depend on the machine;
   compare the rows to each other, not to anyone else's table.
 - `demos/` - one command per failure switch.
