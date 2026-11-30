@@ -37,10 +37,11 @@ A failure switch turns on one plausible bug (a single-method subclass in `syslab
   breaks the TTL and refill tests.
 - A new part mirrors the existing ones: a package under `python/syslab/`, a README with failure modes
   and trade-offs, a test file, a demo switch.
-- CI runs from each folder (`python/`, `exercises/`), so run tools from there too.
+- CI runs from each folder (`python/`, `exercises/`), so run tools from there too. The `harness` job runs
+  from the repo root.
 
 ## Harness
 
-`tests/harness/run.sh` proves the harness gates in both directions; it fails when always-loaded
-instructions reach 100 lines or a link here is dead. Detail goes in the folder it concerns, linked from
-here.
+`scripts/harness/check_instructions.py` fails when always-loaded instructions reach 100 lines or a
+link here is dead; `tests/harness/run.sh` proves that gate in both directions. Detail goes in the
+folder it concerns, linked from here.
