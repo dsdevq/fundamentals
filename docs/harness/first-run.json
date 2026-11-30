@@ -1,0 +1,199 @@
+{
+  "findings_by_owner": {
+    "decomposition": 2,
+    "disposition": 7,
+    "gate_error": 3,
+    "harness_load": 1
+  },
+  "findings_total": 13,
+  "hooks": {
+    "corrupt_lines": 0,
+    "per_hook": {
+      "PostToolUse": {
+        "blocks": 0,
+        "decisions": {
+          "skip": 1,
+          "warn": 1
+        },
+        "fires": 2
+      },
+      "PreToolUse": {
+        "blocks": 2,
+        "decisions": {
+          "allow": 2,
+          "block": 2
+        },
+        "fires": 4
+      },
+      "Stop": {
+        "blocks": 1,
+        "decisions": {
+          "allow": 4,
+          "block": 1,
+          "skip": 1
+        },
+        "fires": 6
+      }
+    },
+    "sessions": {
+      "first": [
+        {
+          "blocks": 1,
+          "fires": 1,
+          "first_ts": "2026-11-30T13:44:31Z",
+          "session": "df29e4b6-6405-40f0-a247-35e944c05c9e"
+        },
+        {
+          "blocks": 1,
+          "fires": 4,
+          "first_ts": "2026-11-30T14:07:11Z",
+          "session": "5dc57941-df72-46da-bdff-a774f6c389f1"
+        },
+        {
+          "blocks": 1,
+          "fires": 7,
+          "first_ts": "2026-11-30T14:07:41Z",
+          "session": "bd0e228a-72a3-491f-b373-6e9cf145e706"
+        }
+      ],
+      "reported": 3,
+      "seen": 3
+    },
+    "total_blocks": 3,
+    "total_fires": 12
+  },
+  "owner_by_class": {
+    "decomposition": {
+      "docs": 1,
+      "scope": 1
+    },
+    "disposition": {
+      "correctness": 5,
+      "docs": 1,
+      "rule-violation": 1
+    },
+    "gate_error": {
+      "correctness": 2,
+      "missing-test": 1
+    },
+    "harness_load": {
+      "rule-violation": 1
+    }
+  },
+  "pushes": 5,
+  "rebase_conflicts": 0,
+  "recurrence_by_class": {
+    "correctness": {
+      "findings": 7,
+      "recurring": true,
+      "runs": 4
+    },
+    "docs": {
+      "findings": 2,
+      "recurring": true,
+      "runs": 2
+    },
+    "missing-test": {
+      "findings": 1,
+      "recurring": false,
+      "runs": 1
+    },
+    "perf": {
+      "findings": 0,
+      "recurring": false,
+      "runs": 0
+    },
+    "rule-violation": {
+      "findings": 2,
+      "recurring": true,
+      "runs": 2
+    },
+    "scope": {
+      "findings": 1,
+      "recurring": false,
+      "runs": 1
+    },
+    "style": {
+      "findings": 0,
+      "recurring": false,
+      "runs": 0
+    }
+  },
+  "review_rounds": {
+    "max": 3,
+    "mean": 2.0,
+    "per_run": {
+      "01M8PAKNCVWM164SANZ6Q5KB0Z": 2,
+      "01M8PAYDKJDZ7K9AP39732PHQZ": 1,
+      "01M8PB6T3NF1MEVEPVY164ADCQ": 2,
+      "01M8PBZ3DP1PMDG8X86NTXZG1Y": 2,
+      "01M8PCGPCVVK5GJ6SR3ZRB2RRA": 3
+    }
+  },
+  "runs": [
+    {
+      "branch": "fm/ft-7-harness",
+      "created_at": 1796045657,
+      "findings": 1,
+      "fix_rounds": 1,
+      "pushes": 1,
+      "rebase_conflicts": 0,
+      "review_rounds": 2,
+      "run": "01M8PAKNCVWM164SANZ6Q5KB0Z",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/ft-7-ex3-gates",
+      "created_at": 1796046009,
+      "findings": 0,
+      "fix_rounds": 0,
+      "pushes": 1,
+      "rebase_conflicts": 0,
+      "review_rounds": 1,
+      "run": "01M8PAYDKJDZ7K9AP39732PHQZ",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/ft-7-ex4-hooks",
+      "created_at": 1796046284,
+      "findings": 6,
+      "fix_rounds": 1,
+      "pushes": 1,
+      "rebase_conflicts": 0,
+      "review_rounds": 2,
+      "run": "01M8PB6T3NF1MEVEPVY164ADCQ",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/ft-7-ex2-rules",
+      "created_at": 1796047080,
+      "findings": 3,
+      "fix_rounds": 1,
+      "pushes": 1,
+      "rebase_conflicts": 0,
+      "review_rounds": 2,
+      "run": "01M8PBZ3DP1PMDG8X86NTXZG1Y",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/ft-7-ex6-stop",
+      "created_at": 1796047657,
+      "findings": 3,
+      "fix_rounds": 2,
+      "pushes": 1,
+      "rebase_conflicts": 0,
+      "review_rounds": 3,
+      "run": "01M8PCGPCVVK5GJ6SR3ZRB2RRA",
+      "status": "completed"
+    }
+  ],
+  "schema": 1,
+  "warnings": [],
+  "window": {
+    "first_run": "01M8PAKNCVWM164SANZ6Q5KB0Z",
+    "last_run": "01M8PCGPCVVK5GJ6SR3ZRB2RRA",
+    "requested": 10,
+    "runs": 5,
+    "since_ts": null
+  }
+}

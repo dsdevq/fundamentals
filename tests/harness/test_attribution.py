@@ -138,6 +138,25 @@ class AllowedCases(Fixture):
         self.assertEqual([r["run"] for r in self.summary(window=2, since_ts=200)["runs"]], ["B", "C"])
         self.assertEqual([r["run"] for r in self.summary(window=1, since_ts=101)["runs"]], ["B"])
 
+    def test_sessions_are_reported_earliest_first_and_capped(self):
+        log = os.path.join(self.tmp.name, "sessions.jsonl")
+        rows = [("s3", "2026-11-30T12:00:00Z", "block:red"), ("s1", "2026-11-30T10:00:00Z", "allow"),
+                ("s1", "2026-11-30T10:05:00Z", "block:reference-solution"), ("s2", "2026-11-30T11:00:00Z", "allow"),
+                ("", "2026-11-30T09:00:00Z", "allow")]  # no session id: counted per hook, never a session
+        with open(log, "w") as fh:
+            for sid, ts, decision in rows:
+                fh.write(json.dumps({"ts": ts, "session": sid, "hook": "PreToolUse", "file": "f",
+                                     "decision": decision}) + "\n")
+        s = self.summary(hooks_log=[log], sessions=2)["hooks"]
+        self.assertEqual(s["total_fires"], 5)
+        self.assertEqual((s["sessions"]["seen"], s["sessions"]["reported"]), (3, 2))
+        self.assertEqual([(x["session"], x["fires"], x["blocks"]) for x in s["sessions"]["first"]],
+                         [("s1", 2, 1), ("s2", 1, 0)])
+
+    def test_fewer_sessions_than_asked_reports_what_exists(self):
+        s = self.summary(hooks_log=[self.hooks], sessions=10)["hooks"]["sessions"]
+        self.assertEqual((s["seen"], s["reported"], s["first"]), (0, 0, []))
+
     def test_missing_hook_log_is_empty_not_fatal(self):
         s = self.summary(hooks_log=[os.path.join(self.tmp.name, "absent.jsonl")])
         self.assertEqual(s["hooks"]["total_fires"], 0)
