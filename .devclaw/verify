@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the checks CI runs (.github/workflows/python.yml, then hooks.yml), in CI's order; stops at the first red step.
-# Installs into a venv under .devclaw/.venv (pip cache kept there too), so nothing is written outside the working tree.
+# Installs into a venv under .devclaw/.venv (pip cache kept there too) and points TMPDIR at .devclaw/tmp, so nothing is written outside the working tree.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 root=$(pwd)
@@ -8,6 +8,8 @@ root=$(pwd)
 py=$(command -v python3.12 || command -v python3)
 venv="$root/.devclaw/.venv"
 export PIP_CACHE_DIR="$venv/pip-cache" PIP_DISABLE_PIP_VERSION_CHECK=1
+mkdir -p "$root/.devclaw/tmp"
+export TMPDIR="$root/.devclaw/tmp"
 [ -x "$venv/bin/python" ] || "$py" -m venv "$venv"
 export PATH="$venv/bin:$PATH" VIRTUAL_ENV="$venv"
 
