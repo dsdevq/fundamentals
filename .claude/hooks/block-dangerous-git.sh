@@ -14,8 +14,8 @@ DANGEROUS_PATTERNS=(
   "git reset --hard"
   "git clean( +-[a-zA-Z]+)* +(-[a-zA-Z]*f|--force)"
   "git branch -D"
-  "git checkout( +--)? +\."
-  "git restore( +--?[a-zA-Z-]+)* +\."
+  "git checkout( +--)? +\.($|[^A-Za-z0-9_-])"
+  "git restore( +--?[a-zA-Z-]+)* +\.($|[^A-Za-z0-9_-])"
   "push --force"
   "reset --hard"
 )
