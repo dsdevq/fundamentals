@@ -118,7 +118,9 @@ class GitGuardTests(HookCase):
                     "git branch -D old", "git checkout .", "git checkout -- .", "git restore .",
                     "git restore --staged --worktree .", "git checkout . && ls",
                     "git checkout ./", "git checkout -- ./", "git checkout ./*", "git restore ./",
-                    "git restore -- ./*", "git restore .\t", "git checkout .;ls", "(git restore .)"):
+                    "git restore -- ./*", "git restore .\t", "git checkout .;ls", "(git restore .)",
+                    'bash -c "git restore ."', "sh -c 'git checkout .'", "git checkout .>/dev/null",
+                    "echo `git restore .`"):
             with self.subTest(cmd):
                 r = self.run_bash(cmd)
                 self.assertEqual(r.returncode, 2)
