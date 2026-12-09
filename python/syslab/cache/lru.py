@@ -116,7 +116,7 @@ class LRUCache[K: Hashable, V]:
         """Read-through. On a miss, call ``loader(key)`` and cache the result.
 
         With ``single_flight=True`` concurrent misses for one key share a single loader call.
-        With ``False`` every concurrent miss calls the loader: the thundering herd.
+        With ``False`` every concurrent miss calls the loader: a cache stampede.
         """
         cached = self.get(key, _MISSING)  # _MISSING is the "no entry" sentinel, not a V
         if cached is not _MISSING:

@@ -3,8 +3,8 @@
 python demos/cache_demo.py --switch wrong-victim
 python demos/cache_demo.py --switch no-touch
 python demos/cache_demo.py --switch clock-skew
-python demos/cache_demo.py --switch herd
-python demos/cache_demo.py --switch herd --no-single-flight
+python demos/cache_demo.py --switch stampede
+python demos/cache_demo.py --switch stampede --no-single-flight
 """
 
 from __future__ import annotations
@@ -45,7 +45,8 @@ def clock_skew() -> None:
     )
 
 
-def herd(single_flight: bool, threads: int = 20) -> None:
+def stampede(single_flight: bool, threads: int = 20) -> None:
+    """Cache stampede: N threads miss one key together; single-flight lets one reach the backend."""
     cache = LRUCache[str, int](8)
     calls = 0
     lock = threading.Lock()
@@ -73,7 +74,7 @@ def main() -> None:
     ap.add_argument(
         "--switch",
         required=True,
-        choices=["baseline", "wrong-victim", "no-touch", "clock-skew", "herd"],
+        choices=["baseline", "wrong-victim", "no-touch", "clock-skew", "stampede"],
     )
     ap.add_argument("--no-single-flight", action="store_true")
     a = ap.parse_args()
@@ -86,7 +87,7 @@ def main() -> None:
     elif a.switch == "clock-skew":
         clock_skew()
     else:
-        herd(single_flight=not a.no_single_flight)
+        stampede(single_flight=not a.no_single_flight)
 
 
 if __name__ == "__main__":

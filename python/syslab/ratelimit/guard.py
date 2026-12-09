@@ -1,4 +1,4 @@
-"""Fail-open vs fail-closed: what the caller sees when the limiter itself breaks.
+"""Fail open vs fail closed: what the caller sees when the limiter itself breaks.
 
 A real limiter often depends on a shared store (Redis, a DB). When that store is down the limiter
 raises, and *something* has to decide. ``GuardedLimiter`` makes that decision explicit.
