@@ -29,7 +29,7 @@ A fixed-capacity cache that evicts the least recently used entry, with an option
 Per-entry time to live: an entry expires `ttl` seconds after it was written, is alive strictly before that instant, and a read does not renew it.
 
 **Lazy expiry**:
-Expired entries are dropped only when read or when they reach the eviction end; nothing runs in the background, so dead entries still count toward the size until then.
+Expired entries are dropped only when read, when they reach the eviction end, or when an explicit sweep is requested; nothing runs in the background, so dead entries still count toward the size until then.
 
 **Single-flight**:
 On a read-through miss, concurrent misses on one key share a single loader call, so one process sends the backend one request per key.

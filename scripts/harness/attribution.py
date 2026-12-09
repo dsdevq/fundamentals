@@ -34,7 +34,7 @@ from collections import Counter, defaultdict
 SCHEMA_VERSION = 1
 OWNERS = ("disposition", "gate_error", "decomposition", "harness_load")
 CLASSES = ("correctness", "scope", "docs", "style", "missing-test", "perf", "rule-violation")
-LINKED_ONLY_DOCS = ("python/readme", "syslab/cache/readme", "syslab/ratelimit/readme", "exercises/readme", "context.md")
+LINKED_ONLY_DOCS = ("python/readme", "syslab/cache/readme", "syslab/ratelimit/readme", "exercises/readme", "glossary.md", "context.md")
 
 CLASS_RULES = (  # first match wins; order matters
     ("rule-violation", re.compile(r"AGENTS\.md|\.claude/rules|reference solution|owner.?s exercises|\brule\b.*\bviolat", re.I)),
