@@ -17,7 +17,7 @@ Systems-fundamentals lab for interview prep. Python 3.12, standard library at ru
 - Before touching `exercises/`: [exercises/README.md](exercises/README.md).
 - Rules per area load by path when you touch a matching file: `.claude/rules/` (cache, ratelimit,
   python-tests, exercises). Read the matching one before reviewing or changing that area.
-- Before naming anything or answering "what is X": [CONTEXT.md](CONTEXT.md). Use its terms and skip the
+- Before naming anything or answering "what is X": [GLOSSARY.md](GLOSSARY.md). Use its terms and skip the
   ones marked _Avoid_.
 
 ## Run a module and its failure injection

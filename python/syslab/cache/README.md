@@ -23,9 +23,9 @@
 | Mode | What happens |
 |---|---|
 | Dead entries hold capacity | Lazy expiry: a cache of expired entries is "full" and evicts live ones as new keys arrive. |
-| Clock stepped forward | Everything expires early: a miss storm hits the backend. |
+| Clock stepped forward | Everything expires early: a wave of misses hits the backend. |
 | Clock stepped back | Entries live longer than their TTL: stale data served. Use a monotonic clock (the default), not wall time. |
-| Thundering herd | A hot key expires, N requests miss together, all call the backend. |
+| Cache stampede | A hot key expires, N requests miss together, all call the backend. |
 | Loader error | Not cached. Waiters on the in-flight call get the same exception; the next caller retries. |
 | Scan pollution | One pass over many cold keys flushes the whole working set. LRU has no scan resistance. |
 | Global lock | One lock means reads serialise. Fine here, a bottleneck at high thread counts. |
@@ -38,7 +38,7 @@
   forget old hot keys; FIFO is simplest and ignores reuse entirely (see the `no-touch` switch).
 - **TTL jitter**: entries written together expire together. Adding random jitter to the TTL
   spreads the misses; this lab does not, so you can see the cliff.
-- **Single-flight** removes the herd within one process only. Across processes you need a lock,
+- **Single-flight** removes the cache stampede within one process only. Across processes you need a lock,
   request coalescing at a proxy, or serving stale while one caller refreshes.
 
 ## Failure switches
@@ -52,8 +52,8 @@ All in `demos/cache_demo.py` (`python demos/cache_demo.py --switch NAME`). The b
 | `wrong-victim` | `EvictsMostRecent`: evicts the newest entry, so the hot key goes first. Hit rate collapses (~4%). |
 | `no-touch` | `ForgetsToTouch`: `get` does not refresh recency, so it is FIFO. Same collapse on this loop. |
 | `clock-skew` | `SkewedClock`: +1h step expires a live session early; -2h step serves a 60s entry long after its TTL. |
-| `herd` | 20 threads miss one key; with single-flight the backend is called once. |
-| `herd --no-single-flight` | The same 20 threads call the backend 20 times. |
+| `stampede` | 20 threads miss one key; with single-flight the backend is called once. |
+| `stampede --no-single-flight` | The same 20 threads call the backend 20 times. |
 
 `python benchmarks/bench_cache.py` prints throughput and the hit-rate gap between the correct
 cache and both faulty ones on a skewed workload.
@@ -62,4 +62,4 @@ cache and both faulty ones on a skewed workload.
 
 Why `OrderedDict` and not a list? What breaks if `put` of an existing key forgets to refresh? Why
 is `time.time()` the wrong default clock? How would you add per-key locking to cut contention? How
-do you keep the herd from reforming when single-flight's leader fails?
+do you keep the stampede from reforming when single-flight's leader fails?

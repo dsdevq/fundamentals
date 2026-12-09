@@ -16,13 +16,13 @@ SWITCHES = [
     ("cache_demo.py", ["--switch", "wrong-victim"]),
     ("cache_demo.py", ["--switch", "no-touch"]),
     ("cache_demo.py", ["--switch", "clock-skew"]),
-    ("cache_demo.py", ["--switch", "herd"]),
-    ("cache_demo.py", ["--switch", "herd", "--no-single-flight"]),
+    ("cache_demo.py", ["--switch", "stampede"]),
+    ("cache_demo.py", ["--switch", "stampede", "--no-single-flight"]),
     ("ratelimit_demo.py", ["--switch", "burst"]),
     ("ratelimit_demo.py", ["--switch", "clock-skew"]),
     ("ratelimit_demo.py", ["--switch", "outage", "--fail", "open"]),
     ("ratelimit_demo.py", ["--switch", "outage", "--fail", "closed"]),
-    ("ratelimit_demo.py", ["--switch", "herd"]),
+    ("ratelimit_demo.py", ["--switch", "retry-storm"]),
 ]
 
 

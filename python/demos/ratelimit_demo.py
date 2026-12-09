@@ -4,7 +4,7 @@ python demos/ratelimit_demo.py --switch burst
 python demos/ratelimit_demo.py --switch clock-skew
 python demos/ratelimit_demo.py --switch outage --fail open
 python demos/ratelimit_demo.py --switch outage --fail closed
-python demos/ratelimit_demo.py --switch herd
+python demos/ratelimit_demo.py --switch retry-storm
 """
 
 from __future__ import annotations
@@ -56,8 +56,8 @@ def outage(policy: FailPolicy) -> None:
     print(f"fail {policy.value}: healthy {before}\n             outage  {during}")
 
 
-def herd() -> None:
-    """1000 clients rejected at t=0 all retry exactly when the bucket refills at t=0.1."""
+def retry_storm() -> None:
+    """Retry storm: 1000 clients rejected at t=0 all retry when the bucket refills at t=0.1."""
     clock = ManualClock()
     bucket = TokenBucket(10, 10, clock=clock)
     for _ in range(10):
@@ -77,7 +77,9 @@ def herd() -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    ap.add_argument("--switch", required=True, choices=["burst", "clock-skew", "outage", "herd"])
+    ap.add_argument(
+        "--switch", required=True, choices=["burst", "clock-skew", "outage", "retry-storm"]
+    )
     ap.add_argument("--fail", choices=["open", "closed"], default="open")
     a = ap.parse_args()
     if a.switch == "burst":
@@ -87,7 +89,7 @@ def main() -> None:
     elif a.switch == "outage":
         outage(FailPolicy(a.fail))
     else:
-        herd()
+        retry_storm()
 
 
 if __name__ == "__main__":

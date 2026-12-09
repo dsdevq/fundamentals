@@ -2,7 +2,7 @@
 
 `TokenBucket` ([`token_bucket.py`](token_bucket.py)), `SlidingWindowLimiter`
 ([`sliding_window.py`](sliding_window.py)), and `GuardedLimiter` ([`guard.py`](guard.py)) for the
-fail-open / fail-closed decision. Single key each: one limiter instance per client, route or
+decision to fail open or fail closed. Single key each: one limiter instance per client, route or
 tenant.
 
 ## How they work
@@ -28,7 +28,7 @@ Redis is down), `OPEN` allows the request and `CLOSED` rejects it.
 | Clock forward jump | Token bucket refills to full: a whole fresh burst. Window log expires everything. |
 | Clock backward jump | Bucket grants nothing for that call and re-anchors (no freeze, no double count). Window log freezes time until the clock catches up, so it gets *stricter*. |
 | Burst at the edge | A fixed-window counter allows 2x `limit` across a boundary. The window log does not; the bucket allows `capacity` by design. |
-| Retry herd | Every rejected client is told the same `retry_after` and returns together. Add jitter. |
+| Retry storm | Every rejected client is told the same `retry_after` and returns together. Add jitter. |
 | Limiter outage | Fail open: no protection exactly when the backend may be overloaded. Fail closed: your limiter is now a single point of failure for your whole API. |
 | Distributed use | These are per-process. N servers each with limit L allow N*L overall; sharing state brings races (read-modify-write needs an atomic op or a Lua script). |
 
@@ -59,7 +59,7 @@ something that cannot take the overload (a payment provider, a login endpoint un
 | `clock-skew` | `SkewedClock`: +1h refills both fully; -2h leaves both limiters rejecting. |
 | `outage --fail open` | Backend down: every request allowed, `FlakyLimiter.down = True`. |
 | `outage --fail closed` | Backend down: every request rejected. |
-| `herd` | 1000 clients retry at the same instant after a drained bucket: 1 allowed, 999 retry again in lockstep. |
+| `retry-storm` | 1000 clients retry at the same instant after a drained bucket: 1 allowed, 999 retry again in lockstep. |
 
 `python benchmarks/bench_ratelimit.py` prints per-call cost and allowed fraction for both limiters
 at 10x overload, and the window log's memory growth.
@@ -67,6 +67,6 @@ at 10x overload, and the window log's memory growth.
 ## Questions to be able to answer
 
 Why lazy refill instead of a timer thread? Why is the bucket's `retry_after` the right value for a
-`Retry-After` header and why does it still cause a herd? How would you make this correct across
+`Retry-After` header and why does it still cause a retry storm? How would you make this correct across
 servers (Redis `INCR`+`EXPIRE`, a Lua script, or a local bucket that periodically leases tokens)?
 What does each limiter do when `cost > capacity`?

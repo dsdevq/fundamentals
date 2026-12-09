@@ -164,10 +164,10 @@ def test_forgets_to_touch_variant_is_fifo() -> None:
     assert c.get("a") is None
 
 
-# -- get_or_load / thundering herd ----------------------------------------------------------
+# -- get_or_load / cache stampede -----------------------------------------------------------
 
 
-def _herd(single_flight: bool, n: int = 8) -> int:
+def _stampede(single_flight: bool, n: int = 8) -> int:
     cache = LRUCache[str, int](4)
     calls = 0
     count_lock = threading.Lock()
@@ -200,11 +200,11 @@ def _herd(single_flight: bool, n: int = 8) -> int:
 
 
 def test_single_flight_collapses_concurrent_misses_to_one_load() -> None:
-    assert _herd(single_flight=True) == 1
+    assert _stampede(single_flight=True) == 1
 
 
 def test_without_single_flight_every_concurrent_miss_hits_the_backend() -> None:
-    assert _herd(single_flight=False) > 1
+    assert _stampede(single_flight=False) > 1
 
 
 def test_loader_error_propagates_to_waiters_and_is_not_cached() -> None:

@@ -1,0 +1,77 @@
+# Fundamentals
+A systems-fundamentals lab: small standard-library reference implementations of classic interview systems (an LRU cache with TTL and rate limiters), each with tests, a benchmark and failure-injection switches, plus a separate folder for the owner's hand-written solutions. The glossary covers the `syslab` Python package and the exercises rule.
+
+## Language
+
+**Lab**:
+The agent-built `python/` part (package `syslab`), written to be read, broken and reasoned about, not copied.
+_Avoid_: Python systems lab, systems fundamentals lab (README titles for the same thing)
+
+**Exercises**:
+The `exercises/` folder: the owner's hand-written rate limiter and LRU/TTL cache, starting empty with only test skeletons.
+
+**AI reviews, never writes**:
+The rule for the exercises folder: AI may review, question and suggest tests, but no AI-generated solution code goes there.
+
+**Clock**:
+An injectable zero-argument callable returning seconds as a float; every time-dependent class takes `clock=`. Production uses the monotonic clock.
+
+**ManualClock**:
+A clock that moves only when told to and may go backwards (`advance`, `set`); used by tests and demos.
+
+**SkewedClock**:
+A clock wrapper that adds an offset, simulating a wall-clock step (`skew(+3600)`, `skew(-5)`).
+
+**LRUCache**:
+A fixed-capacity cache that evicts the least recently used entry, with an optional per-entry TTL.
+
+**TTL**:
+Per-entry time to live: an entry expires `ttl` seconds after it was written, is alive strictly before that instant, and a read does not renew it.
+
+**Lazy expiry**:
+Expired entries are dropped only when read, when they reach the eviction end, or when an explicit sweep is requested; nothing runs in the background, so dead entries still count toward the size until then.
+
+**Single-flight**:
+On a read-through miss, concurrent misses on one key share a single loader call, so one process sends the backend one request per key.
+_Avoid_: request coalescing (named in the README only for the cross-process alternative)
+
+**Cache stampede**:
+Many concurrent misses on one key reach the backend together, typically when a hot key expires. **Single-flight** fixes it within one process.
+_Avoid_: thundering herd, herd
+
+**Retry storm**:
+Rejected or failed callers retry in lockstep, because each was told the same wait, so the next attempt is another overload. Jitter on the wait fixes it.
+_Avoid_: retry herd, herd
+
+**Token bucket**:
+A limiter that holds up to a capacity of tokens, starts full, charges each request a cost in tokens and refills at a steady rate; it allows a burst up to its capacity, then the sustained rate.
+
+**Sliding-window log**:
+A limiter that remembers when it accepted each recent request and accepts while fewer than its limit fall inside the trailing window. Exact, with memory that grows with the limit.
+
+**retry_after**:
+How long a rejected caller should wait before the next request would be allowed.
+
+**Fail open / fail closed**:
+The decision when the limiter itself breaks: fail open lets traffic through, fail closed rejects it. Spelled `FailPolicy.OPEN` / `FailPolicy.CLOSED` in code and `--fail open|closed` on the demo.
+
+**GuardedLimiter**:
+A limiter wrapper that applies **Fail open / fail closed** when its inner limiter breaks, and counts those breakages.
+
+**FlakyLimiter**:
+A test double whose limiter can be switched down to simulate a backend outage.
+
+**Failure switch**:
+A named `--switch` option on a demo that turns on one plausible failure so its effect can be observed (`wrong-victim`, `no-touch`, `clock-skew`, `stampede`, `burst`, `outage`, `retry-storm`).
+
+**Failure-injection variant**:
+A deliberately buggy **LRUCache** that differs from the correct one in exactly one behaviour (`EvictsMostRecent`, `ForgetsToTouch`), selected by a failure switch.
+
+## Relationships
+- The **Lab** is studied by running a **Failure switch**, predicting the outcome, then reading the test that pins it.
+- A **Failure switch** such as `wrong-victim` or `no-touch` selects a **Failure-injection variant** of **LRUCache**; `clock-skew` uses **SkewedClock**; `outage` uses **FlakyLimiter**; `stampede` shows a **Cache stampede** with and without **Single-flight**; `retry-storm` shows a **Retry storm** on a drained **Token bucket**.
+- **LRUCache**, the **Token bucket** and the **Sliding-window log** all take a **Clock**, which tests replace with **ManualClock**.
+- **LRUCache** combines **TTL** with **Lazy expiry** and **Single-flight** loading to limit a **Cache stampede** within one process.
+- Every caller rejected by a limiter at the same moment is told the same **retry_after**, which turns into a **Retry storm** unless the wait is jittered.
+- A **GuardedLimiter** wraps a limiter and applies its **Fail open / fail closed** decision.
+- The **Exercises** folder mirrors the **Lab**'s two topics but is written by hand under the **AI reviews, never writes** rule.
