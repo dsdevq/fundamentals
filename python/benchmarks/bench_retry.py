@@ -6,14 +6,12 @@ only the last section, the cost of the retry loop itself, is wall time.
 
 from __future__ import annotations
 
-import math
 import random
 import time
-from collections import Counter
 
 from syslab.clock import ManualClock
 from syslab.retry import Backoff, RetryPolicy, constant, exponential, full_jitter, retry
-from syslab.retry.outage import simulate_outage
+from syslab.retry.outage import busiest, simulate_outage
 
 CLIENTS = 1000
 OUTAGE = 5.0  # seconds the dependency is down, from t=0
@@ -42,8 +40,7 @@ def outage_rows() -> None:
             outage_end=OUTAGE,
             random=random.Random(1).random,
         )
-        per_second = Counter(math.floor(t) for t in run.calls if 0 < t < OUTAGE)
-        peak_during = max(per_second.values(), default=0)
+        peak_during = busiest([t for t in run.calls if 0 < t < OUTAGE], 1.0)
         after = [t for t in run.calls if t >= OUTAGE]
         print(
             f"{name:<30} {run.during():>12} {peak_during:>13} "

@@ -18,7 +18,7 @@ from syslab.retry import (
     is_retryable,
     retry,
 )
-from syslab.retry.outage import simulate_outage
+from syslab.retry.outage import OutageRun, simulate_outage
 
 
 def half() -> float:
@@ -185,6 +185,14 @@ def test_base_exceptions_are_not_swallowed() -> None:
 
     with pytest.raises(KeyboardInterrupt):
         run(interrupted, RetryPolicy(constant(1)), ManualClock())
+
+
+def test_peak_counts_the_busiest_window_wherever_it_starts() -> None:
+    # 0.05, 0.12 and 0.14 sit in one 100ms span (0.05-0.15) but straddle the 0.1 boundary
+    run = OutageRun(calls=(0.05, 0.12, 0.14, 0.30), succeeded=0, outage_end=0.0)
+    assert run.peak(0.1) == 3
+    assert run.peak(0.1, since=0.1) == 2
+    assert OutageRun(calls=(0.0, 0.1), succeeded=0, outage_end=0.0).peak(0.1) == 1  # half-open
 
 
 # Failure switches: each test pins the failing side and the fixed side

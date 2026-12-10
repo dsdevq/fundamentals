@@ -9,8 +9,7 @@ which is the load it would have seen. Shared by the demo, the tests and the benc
 
 from __future__ import annotations
 
-import math
-from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from syslab.clock import ManualClock
@@ -25,20 +24,27 @@ class OutageRun:
     outage_end: float
 
     def peak(self, window: float, *, since: float = 0.0) -> int:
-        """The most calls in any one ``window``-long bin (bins start at 0, ``window``, ...),
-        counting only calls at or after ``since``. ``since=outage_end`` is the wave that meets the
-        dependency as it comes back.
+        """The most calls in any ``window``-long span, counting only calls at or after ``since``.
+        ``since=outage_end`` is the wave that meets the dependency as it comes back.
         """
-        bins = Counter(math.floor(t / window) for t in self.calls if t >= since)
-        return max(bins.values(), default=0)
+        return busiest([t for t in self.calls if t >= since], window)
 
     def during(self) -> int:
         """Calls that reached the dependency while it was down."""
         return sum(t < self.outage_end for t in self.calls)
 
-    def after(self) -> int:
-        """Calls from the moment it came back."""
-        return len(self.calls) - self.during()
+
+def busiest(times: Sequence[float], window: float) -> int:
+    """The most of the sorted ``times`` that fall in any half-open span ``[start, start + window)``.
+    The busiest span can be taken to start at one of the times, so one pass with two pointers
+    finds it.
+    """
+    most = start = 0
+    for end, t in enumerate(times):
+        while t - times[start] >= window:
+            start += 1
+        most = max(most, end - start + 1)
+    return most
 
 
 def simulate_outage(

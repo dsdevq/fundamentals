@@ -110,8 +110,8 @@ SWITCHES = [
     Switch(
         "retry_demo.py",
         ["--switch", "retry-storm"],
-        "no jitter: all 1000 in one 100ms after the outage; full jitter: at most 156",
-        lambda peaks: peaks == (1000, 156),
+        "no jitter: all 1000 in one 100ms after the outage; full jitter: at most 163",
+        lambda peaks: peaks == (1000, 163),
     ),
     Switch(
         "retry_demo.py",
