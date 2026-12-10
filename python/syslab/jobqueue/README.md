@@ -60,8 +60,8 @@ model the benchmark runs: many workers draining one queue in simulated time.
   ack after and a crash repeats it (at least once). "Exactly once" is at-least-once delivery plus an
   idempotent effect, which is what the idempotency key buys.
 - **Dedupe retention**: longer retention catches later duplicates and costs memory in proportion to
-  the job rate. It must cover the redelivery window with headroom for backlog, and producer retries too if the producer reuses
-  the key when it re-enqueues.
+  the job rate. It must cover the redelivery window with headroom for backlog, and producer retries
+  too if the producer reuses the key when it re-enqueues.
 - **Max deliveries**: too low dead-letters jobs that would pass after a transient outage; too high
   (or none) lets a poison job burn workers. A permanent error can go to the dead-letter list at once,
   using a classifier like `syslab.retry.is_retryable`; here every failure counts toward the limit.
