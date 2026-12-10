@@ -43,6 +43,27 @@ SWITCHES = [
         "backend called more than once",
         lambda n: n > 1,
     ),
+    # scan, dead-entries, synchronized-expiry, edge-burst and distributed: the part READMEs do not
+    # quote these outcomes yet. Their switch-table rows are owed by #12 (the READMEs sit in the
+    # guarded reference paths), so the outcome string here is the one those rows should quote.
+    Switch(
+        "cache_demo.py",
+        ["--switch", "scan"],
+        "working set 3 of 3 hits before the scan, 0 of 3 after",
+        lambda got: got == (3, 0),
+    ),
+    Switch(
+        "cache_demo.py",
+        ["--switch", "dead-entries"],
+        "lazy expiry evicts the live entry; purge_expired() first keeps it",
+        lambda got: got == (None, "alice"),
+    ),
+    Switch(
+        "cache_demo.py",
+        ["--switch", "synchronized-expiry"],
+        "no jitter: all 100 miss in one second; 50% jitter: at most 10 in any second",
+        lambda peaks: peaks[0] == 100 and peaks[1] <= 10,
+    ),
     Switch(
         "ratelimit_demo.py",
         ["--switch", "burst"],
@@ -72,6 +93,18 @@ SWITCHES = [
         ["--switch", "retry-storm"],
         "1 of 1000 allowed, 999 retry again",
         lambda allowed: allowed == 1,
+    ),
+    Switch(
+        "ratelimit_demo.py",
+        ["--switch", "edge-burst"],
+        "fixed window lets 10 through in 0.1s across a boundary, window log 5",
+        lambda allowed: allowed == [10, 5],
+    ),
+    Switch(
+        "ratelimit_demo.py",
+        ["--switch", "distributed"],
+        "3 servers with their own limit of 5 let 15 through, one shared limiter 5",
+        lambda allowed: allowed == [15, 5],
     ),
 ]
 

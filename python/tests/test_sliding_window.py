@@ -5,6 +5,7 @@ import pytest
 
 from syslab.clock import Clock, ManualClock, SkewedClock
 from syslab.ratelimit import SlidingWindowLimiter, TokenBucket
+from syslab.ratelimit_faults import FixedWindow
 
 
 def test_allows_limit_then_rejects() -> None:
@@ -32,6 +33,26 @@ def test_is_exact_across_a_fixed_window_boundary() -> None:
     assert not w.allow()
     clock.set(19)
     assert w.allow()
+
+
+def test_fixed_window_variant_allows_twice_the_limit_across_a_boundary_unlike_the_log() -> None:
+    accepted: list[int] = []
+    for make in (FixedWindow, SlidingWindowLimiter):
+        clock = ManualClock()
+        w = make(5, 1.0, clock=clock)
+        clock.set(0.9)
+        before = sum(w.allow() for _ in range(10))
+        clock.set(1.0)  # 0.1s later: a new fixed window, the same sliding one
+        accepted.append(before + sum(w.allow() for _ in range(10)))
+    assert accepted == [10, 5]
+
+
+def test_n_per_process_limiters_allow_n_times_the_limit_where_one_shared_allows_it_once() -> None:
+    clock = ManualClock()
+    servers = [SlidingWindowLimiter(5, 1.0, clock=clock) for _ in range(3)]
+    shared = SlidingWindowLimiter(5, 1.0, clock=clock)
+    assert sum(servers[i % 3].allow() for i in range(30)) == 15  # N * L
+    assert sum(shared.allow() for _ in range(30)) == 5
 
 
 def test_rejected_requests_are_not_recorded() -> None:

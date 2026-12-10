@@ -5,6 +5,8 @@ python demos/ratelimit_demo.py --switch clock-skew
 python demos/ratelimit_demo.py --switch outage --fail open
 python demos/ratelimit_demo.py --switch outage --fail closed
 python demos/ratelimit_demo.py --switch retry-storm
+python demos/ratelimit_demo.py --switch edge-burst
+python demos/ratelimit_demo.py --switch distributed
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ from collections.abc import Sequence
 from syslab.clock import ManualClock, SkewedClock
 from syslab.ratelimit import FailPolicy, GuardedLimiter, SlidingWindowLimiter, TokenBucket
 from syslab.ratelimit.guard import FlakyLimiter
+from syslab.ratelimit_faults import FixedWindow
 
 
 def burst() -> list[int]:
@@ -85,6 +88,40 @@ def retry_storm() -> int:
     return ok
 
 
+def edge_burst() -> list[int]:
+    """5 requests per 1s window: a burst at t=0.9 and another at t=1.0. Returns [fixed, log]."""
+    allowed: list[int] = []
+    limiters: list[tuple[str, type[SlidingWindowLimiter]]] = [
+        ("fixed window 5 per 1s", FixedWindow),
+        ("sliding-window log 5 per 1s", SlidingWindowLimiter),
+    ]
+    for name, kind in limiters:
+        clock = ManualClock()
+        lim = kind(5, 1.0, clock=clock)
+        clock.set(0.9)
+        before = sum(lim.allow() for _ in range(10))
+        clock.set(1.0)  # 0.1s later, across the fixed window's boundary
+        after = sum(lim.allow() for _ in range(10))
+        print(
+            f"{name:<28} t=0.9s -> {before} allowed, t=1.0s -> {after} allowed: "
+            f"{before + after} in 0.1s"
+        )
+        allowed.append(before + after)
+    return allowed
+
+
+def distributed(servers: int = 3) -> list[int]:
+    """One instant of 30 requests, round-robin over N servers. Returns [per-server, shared]."""
+    clock = ManualClock()
+    local = [SlidingWindowLimiter(5, 1.0, clock=clock) for _ in range(servers)]
+    shared = SlidingWindowLimiter(5, 1.0, clock=clock)
+    per_server = sum(local[i % servers].allow() for i in range(30))
+    one_store = sum(shared.allow() for _ in range(30))
+    print(f"{servers} servers, each its own limit of 5 per 1s -> {per_server} of 30 allowed")
+    print(f"{servers} servers sharing one limiter of 5 per 1s -> {one_store} of 30 allowed")
+    return [per_server, one_store]
+
+
 type Outcome = list[int] | list[tuple[int, int, int]] | tuple[list[bool], list[bool]] | int
 
 
@@ -92,7 +129,9 @@ def main(argv: Sequence[str] | None = None) -> Outcome:
     """Run one switch; return what it prints so tests/test_demos.py can check it."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument(
-        "--switch", required=True, choices=["burst", "clock-skew", "outage", "retry-storm"]
+        "--switch",
+        required=True,
+        choices=["burst", "clock-skew", "outage", "retry-storm", "edge-burst", "distributed"],
     )
     ap.add_argument("--fail", choices=["open", "closed"], default="open")
     a = ap.parse_args(argv)
@@ -102,6 +141,10 @@ def main(argv: Sequence[str] | None = None) -> Outcome:
         return clock_skew()
     if a.switch == "outage":
         return outage(FailPolicy(a.fail))
+    if a.switch == "edge-burst":
+        return edge_burst()
+    if a.switch == "distributed":
+        return distributed()
     return retry_storm()
 
 

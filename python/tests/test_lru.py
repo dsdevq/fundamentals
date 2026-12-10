@@ -1,3 +1,4 @@
+import random
 import threading
 
 import pytest
@@ -111,6 +112,47 @@ def test_expired_entries_occupy_capacity_until_touched_or_purged() -> None:
     assert len(c) == 0
 
 
+def test_dead_entries_evict_a_live_one_where_a_purge_first_keeps_it() -> None:
+    survivors: list[str | None] = []
+    for purge in (False, True):
+        clock = ManualClock()
+        c = LRUCache[str, str](3, clock=clock)
+        c.put("user", "alice")  # no TTL, and the least recently used
+        c.put("tmp1", "x", ttl=1)
+        c.put("tmp2", "y", ttl=1)
+        clock.set(5)  # both tmp entries dead, still holding 2 of 3 slots
+        if purge:
+            c.purge_expired()
+        c.put("new", "z")
+        survivors.append(c.get("user"))
+    assert survivors == [None, "alice"]  # lazy: the live entry was the victim
+
+
+def _peak_misses_per_second(ttl_jitter: float, keys: int = 100, ttl: float = 60) -> int:
+    """Write ``keys`` entries at t=0, read each once a second; the most first misses in one second.
+
+    The jitter shortens each TTL at the call site by up to ``ttl_jitter`` of it, never lengthens it.
+    """
+    rand = random.Random(0).random
+    clock = ManualClock()
+    c = LRUCache[int, str](keys, clock=clock)
+    for key in range(keys):
+        c.put(key, "v", ttl=ttl * (1 - ttl_jitter * rand()))
+    live, per_second = set(range(keys)), []
+    for second in range(1, int(ttl) + 1):
+        clock.set(second)
+        gone = {key for key in live if c.get(key) is None}
+        live -= gone
+        per_second.append(len(gone))
+    assert not live  # every entry missed by t=ttl, with or without jitter
+    return max(per_second)
+
+
+def test_entries_written_together_miss_together_and_ttl_jitter_spreads_the_misses() -> None:
+    assert _peak_misses_per_second(ttl_jitter=0) == 100  # the cliff: all at t=60
+    assert _peak_misses_per_second(ttl_jitter=0.5) <= 10  # spread over (30s, 60s]
+
+
 def test_contains_respects_ttl_and_does_not_change_recency() -> None:
     clock = ManualClock()
     c = LRUCache[str, int](2, ttl=10, clock=clock)
@@ -196,6 +238,17 @@ def test_forgets_to_touch_variant_is_fifo() -> None:
     c.get("a")  # should protect a, does not
     c.put("c", 3)
     assert c.get("a") is None
+
+
+def test_one_scan_over_cold_keys_flushes_the_working_set() -> None:
+    c = LRUCache[str, str](4)
+    hot = ["h0", "h1", "h2"]
+    for key in hot:
+        c.put(key, "hot")
+    assert all(c.get(key) == "hot" for key in hot)  # without the scan, the working set stays
+    for cold in range(20):
+        c.put(f"scan{cold}", "cold")  # one pass, each key used once
+    assert all(c.get(key) is None for key in hot)  # LRU has no scan resistance
 
 
 # -- get_or_load / cache stampede -----------------------------------------------------------

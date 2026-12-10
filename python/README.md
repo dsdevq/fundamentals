@@ -29,6 +29,8 @@ python demos/ratelimit_demo.py --switch outage --fail closed
 
 - `syslab/clock.py` - the injectable clock. Every time-dependent class takes `clock=`.
   `ManualClock` (moves only when told, can go backwards) and `SkewedClock` (offset switch).
+- `syslab/ratelimit_faults.py` - the limiters' failure-injection variants (`FixedWindow`), next to
+  `syslab/ratelimit/` rather than in it; the cache's are in `syslab/cache/faults.py`.
 - `tests/` - edge cases: capacity 0 and 1, TTL boundary, refill and burst, clock going backwards.
   `test_gates.py` checks that ruff, mypy and warnings-as-errors each block a bad file.
 - `benchmarks/` - micro-benchmarks that print results. Absolute numbers depend on the machine;
