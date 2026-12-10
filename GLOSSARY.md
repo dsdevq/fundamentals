@@ -62,14 +62,14 @@ A limiter wrapper that applies **Fail open / fail closed** when its inner limite
 A test double whose limiter can be switched down to simulate a backend outage.
 
 **Failure switch**:
-A named `--switch` option on a demo that turns on one plausible failure so its effect can be observed (`wrong-victim`, `no-touch`, `clock-skew`, `stampede`, `burst`, `outage`, `retry-storm`).
+A named `--switch` option on a demo that turns on one plausible failure so its effect can be observed (`wrong-victim`, `no-touch`, `clock-skew`, `stampede`, `scan`, `dead-entries`, `synchronized-expiry`, `burst`, `outage`, `retry-storm`, `edge-burst`, `distributed`).
 
 **Failure-injection variant**:
-A deliberately buggy **LRUCache** that differs from the correct one in exactly one behaviour (`EvictsMostRecent`, `ForgetsToTouch`), selected by a failure switch.
+A deliberately buggy **LRUCache** or limiter that differs from the correct one in exactly one behaviour (`EvictsMostRecent`, `ForgetsToTouch` in `syslab/cache/faults.py`; `FixedWindow`, a **Sliding-window log** that forgets at fixed window boundaries, in `syslab/ratelimit_faults.py`), selected by a failure switch.
 
 ## Relationships
 - The **Lab** is studied by predicting what a **Failure switch** will do, running it, then reading the test that pins it.
-- A **Failure switch** such as `wrong-victim` or `no-touch` selects a **Failure-injection variant** of **LRUCache**; `clock-skew` uses **SkewedClock**; `outage` uses **FlakyLimiter**; `stampede` shows a **Cache stampede** with and without **Single-flight**; `retry-storm` shows a **Retry storm** on a drained **Token bucket**.
+- A **Failure switch** such as `wrong-victim` or `no-touch` selects a **Failure-injection variant** of **LRUCache**; `clock-skew` uses **SkewedClock**; `outage` uses **FlakyLimiter**; `stampede` shows a **Cache stampede** with and without **Single-flight**; `retry-storm` shows a **Retry storm** on a drained **Token bucket**; `edge-burst` selects `FixedWindow` beside the **Sliding-window log**.
 - **LRUCache**, the **Token bucket** and the **Sliding-window log** all take a **Clock**, which tests replace with **ManualClock**.
 - **LRUCache** combines **TTL** with **Lazy expiry** and **Single-flight** loading to limit a **Cache stampede** within one process.
 - Every caller rejected by a limiter at the same moment is told the same **retry_after**, which turns into a **Retry storm** unless the wait is jittered.

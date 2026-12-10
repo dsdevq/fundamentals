@@ -5,11 +5,15 @@ python demos/cache_demo.py --switch no-touch
 python demos/cache_demo.py --switch clock-skew
 python demos/cache_demo.py --switch stampede
 python demos/cache_demo.py --switch stampede --no-single-flight
+python demos/cache_demo.py --switch scan
+python demos/cache_demo.py --switch dead-entries
+python demos/cache_demo.py --switch synchronized-expiry
 """
 
 from __future__ import annotations
 
 import argparse
+import random
 import threading
 import time
 from collections.abc import Sequence
@@ -77,7 +81,69 @@ def stampede(single_flight: bool, threads: int = 20) -> int:
     return calls
 
 
-type Outcome = float | tuple[str | None, str | None] | int
+def scan() -> tuple[int, int]:
+    """Scan pollution: hits on a 3-key working set before and after one pass over 20 cold keys."""
+    cache = LRUCache[str, str](4)
+    hot = ["h0", "h1", "h2"]
+    for key in hot:
+        cache.put(key, "hot")
+    before = sum(cache.get(key) is not None for key in hot)
+    for cold in range(20):
+        cache.put(f"scan{cold}", "cold")  # each read once, never again
+    after = sum(cache.get(key) is not None for key in hot)
+    print(f"working set of 3 in a cache of 4: {before} of 3 hits before the scan")
+    print(f"after one pass over 20 cold keys:  {after} of 3 hits (LRU has no scan resistance)")
+    return before, after
+
+
+def dead_entries() -> tuple[str | None, str | None]:
+    """A live entry, then two 1s-TTL entries, then a new key at t=5. Returns the live one's value
+    with lazy expiry, then with ``purge_expired()`` run before the new key."""
+    found: list[str | None] = []
+    for purge in (False, True):
+        clock = ManualClock()
+        cache = LRUCache[str, str](3, clock=clock)
+        cache.put("user", "alice")  # no TTL: live for good
+        cache.put("tmp1", "x", ttl=1)
+        cache.put("tmp2", "y", ttl=1)
+        clock.set(5)  # tmp1 and tmp2 are dead but still hold 2 of the 3 slots
+        if purge:
+            cache.purge_expired()
+        cache.put("new", "z")
+        found.append(cache.get("user"))
+        how = "purge_expired() first" if purge else "lazy expiry only"
+        print(f"{how:<21}: put a 4th key -> live 'user' is {found[-1]!r}")
+    return found[0], found[1]
+
+
+def synchronized_expiry(keys: int = 100, ttl: float = 60) -> tuple[int, int]:
+    """Entries written together, read once a second. Returns the most misses in any one second,
+    without jitter, then with each TTL shortened by up to 50% at the call site."""
+    peaks: list[int] = []
+    for jitter in (0.0, 0.5):
+        rand = random.Random(0).random
+        clock = ManualClock()
+        cache = LRUCache[int, str](keys, clock=clock)
+        for key in range(keys):
+            cache.put(key, "v", ttl=ttl * (1 - jitter * rand()))
+        live = set(range(keys))
+        misses: dict[int, int] = {}
+        for second in range(1, int(ttl) + 1):
+            clock.set(second)
+            gone = {key for key in live if cache.get(key) is None}
+            live -= gone
+            if gone:
+                misses[second] = len(gone)
+        peak_second = max(misses, key=lambda s: misses[s])
+        print(
+            f"ttl jitter {jitter:.0%}: {sum(misses.values())} misses over {len(misses)} second(s),"
+            f" peak {misses[peak_second]} at t={peak_second}s"
+        )
+        peaks.append(misses[peak_second])
+    return peaks[0], peaks[1]
+
+
+type Outcome = float | tuple[str | None, str | None] | int | tuple[int, int]
 
 
 def main(argv: Sequence[str] | None = None) -> Outcome:
@@ -86,7 +152,16 @@ def main(argv: Sequence[str] | None = None) -> Outcome:
     ap.add_argument(
         "--switch",
         required=True,
-        choices=["baseline", "wrong-victim", "no-touch", "clock-skew", "stampede"],
+        choices=[
+            "baseline",
+            "wrong-victim",
+            "no-touch",
+            "clock-skew",
+            "stampede",
+            "scan",
+            "dead-entries",
+            "synchronized-expiry",
+        ],
     )
     ap.add_argument("--no-single-flight", action="store_true")
     a = ap.parse_args(argv)
@@ -98,6 +173,12 @@ def main(argv: Sequence[str] | None = None) -> Outcome:
         return loop_workload(ForgetsToTouch(3))
     if a.switch == "clock-skew":
         return clock_skew()
+    if a.switch == "scan":
+        return scan()
+    if a.switch == "dead-entries":
+        return dead_entries()
+    if a.switch == "synchronized-expiry":
+        return synchronized_expiry()
     return stampede(single_flight=not a.no_single_flight)
 
 
