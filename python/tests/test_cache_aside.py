@@ -71,4 +71,4 @@ def test_versioned_fill_still_fills_a_value_loaded_after_the_write() -> None:
     ca = CacheAside(store, capacity=8)
     ca.write("price", 120)
     assert ca.fill("price", 120, 2)
-    assert ca.lookup("price") == 120 and ca.refused_fills == 0
+    assert ca.lookup("price") == 120

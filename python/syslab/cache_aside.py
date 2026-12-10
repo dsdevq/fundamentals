@@ -31,14 +31,14 @@ _MISSING: Any = object()
 class BackingStore[K: Hashable, V]:
     """The source of truth: a dict with a version per key. Each write bumps its key's version.
 
-    The first write of a key is version 1. ``reads`` and ``writes`` count calls, so a test can see
-    how much traffic got past the cache.
+    The first write of a key is version 1. ``reads`` counts reads, so a test can see how much
+    traffic got past the cache.
     """
 
     def __init__(self) -> None:
         self._data: dict[K, tuple[V, int]] = {}
         self._lock = threading.Lock()
-        self.reads = self.writes = 0
+        self.reads = 0
 
     def read(self, key: K) -> tuple[V, int] | None:
         """The value and its version, or ``None`` if the key was never written."""
@@ -49,7 +49,6 @@ class BackingStore[K: Hashable, V]:
     def write(self, key: K, value: V) -> int:
         """Store ``value`` and return its new version."""
         with self._lock:
-            self.writes += 1
             _, version = self._data.get(key, (None, 0))
             self._data[key] = (value, version + 1)
             return version + 1
@@ -80,7 +79,6 @@ class CacheAside[K: Hashable, V]:
         # key -> newest version this side has seen; one int per key ever written or filled.
         self._newest: dict[K, int] = {}
         self._lock = threading.Lock()
-        self.refused_fills = 0
 
     def read(self, key: K) -> V | None:
         """``lookup``, then on a miss ``load`` and ``fill``. ``None`` if the store lacks the key."""
@@ -108,7 +106,6 @@ class CacheAside[K: Hashable, V]:
         with self._lock:
             if self.versioned_fill:
                 if version < self._newest.get(key, 0):
-                    self.refused_fills += 1
                     return False
                 self._newest[key] = version
             self.cache.put(key, value)
