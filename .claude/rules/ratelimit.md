@@ -15,4 +15,5 @@ Behaviour, failure modes and trade-offs: [python/syslab/ratelimit/README.md](../
 - `GuardedLimiter` applies a `FailPolicy` only when the inner limiter raises. A rejection is a normal
   `False`, never an error to guard.
 - A new failure switch gets a test next to the limiter it breaks (`FlakyLimiter` for outages,
-  `SkewedClock` for steps) and a row in the README switch table.
+  `SkewedClock` for steps), a row in the README switch table (command, predict question, collapsed
+  answer naming that test) and a row in `tests/test_demos.py` checking its outcome.

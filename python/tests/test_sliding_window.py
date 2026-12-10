@@ -1,9 +1,10 @@
 import math
+from collections.abc import Callable
 
 import pytest
 
-from syslab.clock import ManualClock, SkewedClock
-from syslab.ratelimit import SlidingWindowLimiter
+from syslab.clock import Clock, ManualClock, SkewedClock
+from syslab.ratelimit import SlidingWindowLimiter, TokenBucket
 
 
 def test_allows_limit_then_rejects() -> None:
@@ -93,3 +94,23 @@ def test_forward_skew_expires_the_window_early_and_lets_a_burst_through() -> Non
     assert w.allow() and w.allow() and not w.allow()
     clock.skew(+3600)  # a wall-clock step forward: every logged request looks ancient
     assert w.allow() and w.allow()
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda c: TokenBucket(5, 1, clock=c),
+        lambda c: SlidingWindowLimiter(5, 5.0, clock=c),
+    ],
+    ids=["bucket", "window"],
+)
+def test_skew_forward_refills_a_drained_limiter_and_skew_back_leaves_it_rejecting(
+    make: Callable[[Clock], TokenBucket | SlidingWindowLimiter],
+) -> None:
+    clock = SkewedClock(ManualClock())
+    lim = make(clock)
+    assert sum(lim.allow() for _ in range(5)) == 5
+    clock.skew(+3600)  # a whole fresh burst, though no real time passed
+    assert sum(lim.allow() for _ in range(5)) == 5
+    clock.skew(-7200)  # now behind every timestamp the limiter recorded
+    assert sum(lim.allow() for _ in range(5)) == 0

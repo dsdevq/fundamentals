@@ -3,7 +3,7 @@ import math
 import pytest
 
 from syslab.clock import ManualClock
-from syslab.ratelimit import TokenBucket
+from syslab.ratelimit import SlidingWindowLimiter, TokenBucket
 
 
 def test_starts_full_allows_burst_then_rejects() -> None:
@@ -30,6 +30,14 @@ def test_boundary_exactly_enough_time_for_one_token() -> None:
     assert not b.allow()
     clock.advance(0.001)
     assert b.allow()
+
+
+def test_instant_burst_bucket_allows_capacity_where_a_same_rate_window_allows_limit() -> None:
+    # Same sustained rate, 5/s: a bucket of 20 against a window of 5 per second.
+    bucket = TokenBucket(20, 5, clock=ManualClock())
+    window = SlidingWindowLimiter(5, 1.0, clock=ManualClock())
+    assert sum(bucket.allow() for _ in range(30)) == 20
+    assert sum(window.allow() for _ in range(30)) == 5
 
 
 def test_capacity_zero_never_allows() -> None:

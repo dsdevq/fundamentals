@@ -68,7 +68,7 @@ A named `--switch` option on a demo that turns on one plausible failure so its e
 A deliberately buggy **LRUCache** that differs from the correct one in exactly one behaviour (`EvictsMostRecent`, `ForgetsToTouch`), selected by a failure switch.
 
 ## Relationships
-- The **Lab** is studied by running a **Failure switch**, predicting the outcome, then reading the test that pins it.
+- The **Lab** is studied by predicting what a **Failure switch** will do, running it, then reading the test that pins it.
 - A **Failure switch** such as `wrong-victim` or `no-touch` selects a **Failure-injection variant** of **LRUCache**; `clock-skew` uses **SkewedClock**; `outage` uses **FlakyLimiter**; `stampede` shows a **Cache stampede** with and without **Single-flight**; `retry-storm` shows a **Retry storm** on a drained **Token bucket**.
 - **LRUCache**, the **Token bucket** and the **Sliding-window log** all take a **Clock**, which tests replace with **ManualClock**.
 - **LRUCache** combines **TTL** with **Lazy expiry** and **Single-flight** loading to limit a **Cache stampede** within one process.
