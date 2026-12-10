@@ -66,6 +66,12 @@ SWITCHES = [
         lambda peaks: peaks[0] == 100 and peaks[1] <= 10,
     ),
     Switch(
+        "cache_demo.py",
+        ["--switch", "stale-fill"],
+        "plain fill: the read after the write gets the old 100; versioned fill: 120",
+        lambda got: got == (100, 120),
+    ),
+    Switch(
         "ratelimit_demo.py",
         ["--switch", "burst"],
         "bucket lets 20 through, window lets 5",

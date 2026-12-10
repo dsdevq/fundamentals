@@ -1,5 +1,5 @@
 # Fundamentals
-A systems-fundamentals lab: small standard-library reference implementations of classic interview systems (an LRU cache with TTL, rate limiters, retry with backoff and an idempotent job queue), each with tests, a benchmark and failure-injection switches, plus a separate folder for the owner's hand-written solutions. The glossary covers the `syslab` Python package and the exercises rule.
+A systems-fundamentals lab: small standard-library reference implementations of classic interview systems (an LRU cache with TTL and its cache-aside write path, rate limiters, retry with backoff and an idempotent job queue), each with tests, a benchmark and failure-injection switches, plus a separate folder for the owner's hand-written solutions. The glossary covers the `syslab` Python package and the exercises rule.
 
 ## Language
 
@@ -38,6 +38,30 @@ _Avoid_: request coalescing (named in the README only for the cross-process alte
 **Cache stampede**:
 Many concurrent misses on one key reach the backend together, typically when a hot key expires. **Single-flight** fixes it within one process.
 _Avoid_: thundering herd, herd
+
+**Backing store**:
+The source of truth a cache sits in front of. Here `BackingStore` in `syslab/cache_aside.py`: a dict with a version per key, which each write bumps.
+
+**Cache-aside**:
+The caller reads the cache, loads from the **Backing store** on a miss and fills the cache itself; a write updates the store, then deletes the key from the cache (**Invalidation**) instead of writing the new value into it. Spelled `CacheAside` in code.
+_Avoid_: lazy loading (the read half under another name)
+
+**Invalidation**:
+Removing a cached entry because the **Backing store** changed, so the next read misses and loads the new value. Here a delete on write; without one, the old value is served until its **TTL** runs out.
+
+**Stale fill**:
+The **Cache-aside** race where a reader loads a value, a write updates the store and invalidates, and then the reader fills the cache with the value it loaded before the write; the old value is served until its **TTL** runs out.
+_Avoid_: stale set, cache poisoning (a security term)
+
+**Versioned fill**:
+The **Stale fill** mitigation here: the cache side remembers the newest version it has seen for each key, from writes and fills, and refuses a fill that carries an older one. `versioned_fill=` on `CacheAside`.
+
+**Write-through**:
+A write updates the **Backing store** and the cache together before it returns, so the next read hits the new value. Described in the cache README, not implemented.
+
+**Write-back**:
+A write updates the cache and returns; the **Backing store** is updated later, often in batches. Fast writes, and a crash loses what was not yet written back. Described in the cache README, not implemented.
+_Avoid_: write-behind (the same thing)
 
 **Retry storm**:
 Rejected or failed callers retry in lockstep, because each was told the same wait or computes it by the same formula, so the next attempt is another overload. **Jitter** on the wait fixes it.
@@ -121,7 +145,7 @@ A limiter wrapper that applies **Fail open / fail closed** when its inner limite
 A test double whose limiter can be switched down to simulate a backend outage.
 
 **Failure switch**:
-A named `--switch` option on a demo that turns on one plausible failure so its effect can be observed (`wrong-victim`, `no-touch`, `clock-skew`, `stampede`, `scan`, `dead-entries`, `synchronized-expiry`, `burst`, `outage`, `retry-storm`, `edge-burst`, `distributed`, `amplification`, `non-idempotent`, `no-deadline`, `ignore-retry-after`, `crash-before-ack`, `short-lease`, `short-retention`, `poison`, `out-of-order`).
+A named `--switch` option on a demo that turns on one plausible failure so its effect can be observed (`wrong-victim`, `no-touch`, `clock-skew`, `stampede`, `scan`, `dead-entries`, `synchronized-expiry`, `stale-fill`, `burst`, `outage`, `retry-storm`, `edge-burst`, `distributed`, `amplification`, `non-idempotent`, `no-deadline`, `ignore-retry-after`, `crash-before-ack`, `short-lease`, `short-retention`, `poison`, `out-of-order`).
 
 **Failure-injection variant**:
 A deliberately buggy **LRUCache** or limiter that differs from the correct one in exactly one behaviour (`EvictsMostRecent`, `ForgetsToTouch` in `syslab/cache/faults.py`; `FixedWindow`, a **Sliding-window log** that forgets at fixed window boundaries, in `syslab/ratelimit_faults.py`), selected by a failure switch.
@@ -131,6 +155,7 @@ A deliberately buggy **LRUCache** or limiter that differs from the correct one i
 - A **Failure switch** such as `wrong-victim` or `no-touch` selects a **Failure-injection variant** of **LRUCache**; `clock-skew` uses **SkewedClock**; `outage` uses **FlakyLimiter**; `stampede` shows a **Cache stampede** with and without **Single-flight**; `retry-storm` shows a **Retry storm** on a drained **Token bucket**, and in the retry demo the same callers with and without **Jitter**; `edge-burst` selects `FixedWindow` beside the **Sliding-window log**.
 - **LRUCache**, the **Token bucket** and the **Sliding-window log** all take a **Clock**, which tests replace with **ManualClock**.
 - **LRUCache** combines **TTL** with **Lazy expiry** and **Single-flight** loading to limit a **Cache stampede** within one process.
+- **Cache-aside** puts **LRUCache** in front of a **Backing store** and keeps it fresh by **Invalidation** on write; `stale-fill` shows a **Stale fill** with a plain fill and with a **Versioned fill**, and **Write-through** and **Write-back** are the other write paths.
 - Every caller rejected by a limiter at the same moment is told the same **retry_after**, which turns into a **Retry storm** unless the wait is jittered.
 - A retry waits a **Backoff** (with or without **Jitter**) after a **Retryable error**, at least the **retry_after** when one is given, and stops at its attempt limit or its **Deadline**, whichever comes first.
 - Retrying only pays when the operation is an **Idempotent operation** and when one layer of the chain retries, not every layer (**Retry amplification**).

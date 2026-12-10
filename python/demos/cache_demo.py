@@ -8,6 +8,7 @@ python demos/cache_demo.py --switch stampede --no-single-flight
 python demos/cache_demo.py --switch scan
 python demos/cache_demo.py --switch dead-entries
 python demos/cache_demo.py --switch synchronized-expiry
+python demos/cache_demo.py --switch stale-fill
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from collections.abc import Sequence
 
 from syslab.cache import LRUCache
 from syslab.cache.faults import EvictsMostRecent, ForgetsToTouch
+from syslab.cache_aside import BackingStore, CacheAside
 from syslab.clock import ManualClock, SkewedClock
 
 
@@ -143,7 +145,33 @@ def synchronized_expiry(keys: int = 100, ttl: float = 60) -> tuple[int, int]:
     return peaks[0], peaks[1]
 
 
-type Outcome = float | tuple[str | None, str | None] | int | tuple[int, int]
+def stale_fill(ttl: float = 60) -> tuple[int | None, int | None]:
+    """A reader misses and loads price 100, a write sets 120 and invalidates, then the reader
+    fills. Returns what a read 59s later gets, with a plain fill, then with a versioned fill."""
+    seen: list[int | None] = []
+    for versioned in (False, True):
+        clock = ManualClock()
+        store = BackingStore[str, int]()
+        store.write("price", 100)
+        cache = CacheAside(store, capacity=8, ttl=ttl, clock=clock, versioned_fill=versioned)
+        loaded = cache.load("price")  # the reader missed, read version 1, and stalls here
+        assert loaded is not None
+        cache.write("price", 120)  # store updated, cache entry deleted
+        filled = cache.fill("price", *loaded)  # the reader wakes and fills what it read
+        clock.advance(ttl - 1)
+        seen.append(cache.read("price"))
+        how = "versioned fill" if versioned else "plain fill"
+        fill = "lands" if filled else "refused"
+        print(
+            f"{how:<14}: write 120, then the old fill of 100 {fill}"
+            f" -> read {ttl - 1:.0f}s later gets {seen[-1]}"
+        )
+    return seen[0], seen[1]
+
+
+type Outcome = (
+    float | tuple[str | None, str | None] | int | tuple[int, int] | tuple[int | None, int | None]
+)
 
 
 def main(argv: Sequence[str] | None = None) -> Outcome:
@@ -161,6 +189,7 @@ def main(argv: Sequence[str] | None = None) -> Outcome:
             "scan",
             "dead-entries",
             "synchronized-expiry",
+            "stale-fill",
         ],
     )
     ap.add_argument("--no-single-flight", action="store_true")
@@ -179,6 +208,8 @@ def main(argv: Sequence[str] | None = None) -> Outcome:
         return dead_entries()
     if a.switch == "synchronized-expiry":
         return synchronized_expiry()
+    if a.switch == "stale-fill":
+        return stale_fill()
     return stampede(single_flight=not a.no_single_flight)
 
 

@@ -5,7 +5,7 @@ reasoned about. Standard library only at runtime. Python 3.12+.
 
 | Part | Code | Notes |
 |---|---|---|
-| LRU cache with per-entry TTL | `syslab/cache/` | [README](syslab/cache/README.md) |
+| LRU cache with per-entry TTL, cache-aside write path | `syslab/cache/`, `syslab/cache_aside.py` | [README](syslab/cache/README.md) |
 | Token bucket + sliding-window rate limiters | `syslab/ratelimit/` | [README](syslab/ratelimit/README.md) |
 | Retry with backoff | `syslab/retry/` | [README](syslab/retry/README.md) |
 | Idempotent job queue | `syslab/jobqueue/` | [README](syslab/jobqueue/README.md) |
@@ -36,6 +36,8 @@ python demos/jobqueue_demo.py --switch crash-before-ack
   `ManualClock` (moves only when told, can go backwards) and `SkewedClock` (offset switch).
 - `syslab/ratelimit_faults.py` - the limiters' failure-injection variants (`FixedWindow`), next to
   `syslab/ratelimit/` rather than in it; the cache's are in `syslab/cache/faults.py`.
+- `syslab/cache_aside.py` - the cache's write path (`BackingStore`, `CacheAside`), next to
+  `syslab/cache/` rather than in it, built on `LRUCache` unchanged.
 - `tests/` - edge cases: capacity 0 and 1, TTL boundary, refill and burst, clock going backwards.
   `test_gates.py` checks that ruff, mypy and warnings-as-errors each block a bad file.
 - `benchmarks/` - micro-benchmarks that print results. Absolute numbers depend on the machine;
