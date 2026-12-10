@@ -93,6 +93,23 @@ def test_clock_backwards_freezes_time_and_never_loosens() -> None:
     assert w.allow()
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="owed by #11: retry_after measures the wait in frozen time, not on the clock; "
+    "syslab/ratelimit/ is a guarded reference path the agent does not edit",
+)
+def test_retry_after_a_clock_step_back_is_the_wait_until_the_clock_catches_up() -> None:
+    clock = ManualClock(10_000)
+    w = SlidingWindowLimiter(1, 10, clock=clock)
+    assert w.allow()
+    clock.set(2_000)  # stepped back 8000s: the request at 10_000 leaves the window at 10_010
+    wait = w.retry_after()
+    clock.set(2_000 + wait - 0.001)
+    assert not w.allow()
+    clock.set(2_000 + wait)
+    assert w.allow()
+
+
 def test_memory_is_bounded_by_limit() -> None:
     clock = ManualClock()
     w = SlidingWindowLimiter(5, 10, clock=clock)
@@ -118,20 +135,28 @@ def test_forward_skew_expires_the_window_early_and_lets_a_burst_through() -> Non
 
 
 @pytest.mark.parametrize(
-    "make",
+    ("make", "with_step_back"),
     [
-        lambda c: TokenBucket(5, 1, clock=c),
-        lambda c: SlidingWindowLimiter(5, 5.0, clock=c),
+        (lambda c: TokenBucket(5, 1, clock=c), [5, 5, 0, 5]),
+        (lambda c: SlidingWindowLimiter(5, 5.0, clock=c), [5, 5, 0, 0]),
     ],
     ids=["bucket", "window"],
 )
-def test_skew_forward_refills_a_drained_limiter_and_skew_back_leaves_it_rejecting(
-    make: Callable[[Clock], TokenBucket | SlidingWindowLimiter],
+def test_skew_back_costs_the_bucket_one_refill_but_freezes_the_window_until_the_clock_catches_up(
+    make: Callable[[Clock], TokenBucket | SlidingWindowLimiter], with_step_back: list[int]
 ) -> None:
-    clock = SkewedClock(ManualClock())
-    lim = make(clock)
-    assert sum(lim.allow() for _ in range(5)) == 5
-    clock.skew(+3600)  # a whole fresh burst, though no real time passed
-    assert sum(lim.allow() for _ in range(5)) == 5
-    clock.skew(-7200)  # now behind every timestamp the limiter recorded
-    assert sum(lim.allow() for _ in range(5)) == 0
+    # Both limiters drain 5 per 5s, so without the step every count is 5.
+    for step_back, expected in ((False, [5, 5, 5, 5]), (True, with_step_back)):
+        base = ManualClock()
+        clock = SkewedClock(base)
+        lim = make(clock)
+        allowed = [sum(lim.allow() for _ in range(5))]
+        clock.skew(+3600)  # a whole fresh burst, though no real time passed
+        allowed.append(sum(lim.allow() for _ in range(5)))
+        base.advance(5)
+        if step_back:
+            clock.skew(-7200)  # now behind every time the limiter recorded
+        allowed.append(sum(lim.allow() for _ in range(5)))
+        base.advance(5)
+        allowed.append(sum(lim.allow() for _ in range(5)))
+        assert allowed == expected, f"step_back={step_back}"

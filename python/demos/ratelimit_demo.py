@@ -35,26 +35,44 @@ def burst() -> list[int]:
     return allowed
 
 
-def clock_skew() -> list[tuple[int, int, int]]:
-    """Returns (drained, after +1h, after -2h) for the bucket, then for the window."""
-    allowed: list[tuple[int, int, int]] = []
+type SkewRun = tuple[int, int, int, int]
+
+
+def clock_skew() -> list[tuple[SkewRun, SkewRun]]:
+    """Each limiter twice, without and with a -2h step. Returns (no step, step) per limiter.
+
+    A run counts how many of 5 instant requests are allowed at t=0, after a +1h step, 5s later
+    (just after the -2h step, in the run that has one) and 5s after that. Both limiters drain
+    5 per 5s, so without the step every count is 5 and any 0 is the backward step's doing.
+    """
+    allowed: list[tuple[SkewRun, SkewRun]] = []
+    print("allowed of 5 at: t=0 | +1h step | 5s later, just past any -2h step | 5s after that")
     for name, make in (
         ("token bucket", lambda c: TokenBucket(5, 1, clock=c)),
         ("sliding window", lambda c: SlidingWindowLimiter(5, 5.0, clock=c)),
     ):
-        base = ManualClock()
-        clock = SkewedClock(base)
-        lim = make(clock)
-        used = sum(lim.allow() for _ in range(5))
-        clock.skew(+3600)
-        after_fwd = sum(lim.allow() for _ in range(5))
-        clock.skew(-7200)
-        after_back = sum(lim.allow() for _ in range(5))
-        print(
-            f"{name:<15} drained {used}; +1h jump -> {after_fwd} allowed; "
-            f"then -2h jump -> {after_back} allowed"
-        )
-        allowed.append((used, after_fwd, after_back))
+        runs: list[SkewRun] = []
+        for step_back in (False, True):
+            base = ManualClock()
+            clock = SkewedClock(base)
+            lim = make(clock)
+            start = sum(lim.allow() for _ in range(5))
+            clock.skew(+3600)
+            after_fwd = sum(lim.allow() for _ in range(5))
+            base.advance(5)
+            if step_back:
+                clock.skew(-7200)
+            later = sum(lim.allow() for _ in range(5))
+            base.advance(5)
+            after_that = sum(lim.allow() for _ in range(5))
+            label = "with -2h step" if step_back else "without -2h step"
+            print(f"{name:<15} {label:<17} {start} | {after_fwd} | {later} | {after_that}")
+            runs.append((start, after_fwd, later, after_that))
+        allowed.append((runs[0], runs[1]))
+    print(
+        "-2h: the bucket drops the 5s before the step and refills at its rate from its first call "
+        "past it; the window rejects until the clock catches up, 2h later"
+    )
     return allowed
 
 
@@ -122,7 +140,7 @@ def distributed(servers: int = 3) -> list[int]:
     return [per_server, one_store]
 
 
-type Outcome = list[int] | list[tuple[int, int, int]] | tuple[list[bool], list[bool]] | int
+type Outcome = list[int] | list[tuple[SkewRun, SkewRun]] | tuple[list[bool], list[bool]] | int
 
 
 def main(argv: Sequence[str] | None = None) -> Outcome:
