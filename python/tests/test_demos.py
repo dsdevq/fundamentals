@@ -81,8 +81,9 @@ SWITCHES = [
     Switch(
         "ratelimit_demo.py",
         ["--switch", "clock-skew"],
-        "both drain 5; +1h refills both (5); -2h leaves both rejecting (0)",
-        lambda allowed: allowed == [(5, 5, 0), (5, 5, 0)],
+        "5 of 5 at every point without the -2h step; with it, the bucket 0 then 5, the window 0 "
+        "then 0",
+        lambda allowed: allowed == [((5, 5, 5, 5), (5, 5, 0, 5)), ((5, 5, 5, 5), (5, 5, 0, 0))],
     ),
     Switch(
         "ratelimit_demo.py",
