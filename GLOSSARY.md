@@ -1,5 +1,5 @@
 # Fundamentals
-A systems-fundamentals lab: small standard-library reference implementations of classic interview systems (an LRU cache with TTL and rate limiters), each with tests, a benchmark and failure-injection switches, plus a separate folder for the owner's hand-written solutions. The glossary covers the `syslab` Python package and the exercises rule.
+A systems-fundamentals lab: small standard-library reference implementations of classic interview systems (an LRU cache with TTL, rate limiters and retry with backoff), each with tests, a benchmark and failure-injection switches, plus a separate folder for the owner's hand-written solutions. The glossary covers the `syslab` Python package and the exercises rule.
 
 ## Language
 
@@ -40,8 +40,28 @@ Many concurrent misses on one key reach the backend together, typically when a h
 _Avoid_: thundering herd, herd
 
 **Retry storm**:
-Rejected or failed callers retry in lockstep, because each was told the same wait, so the next attempt is another overload. Jitter on the wait fixes it.
+Rejected or failed callers retry in lockstep, because each was told the same wait or computes it by the same formula, so the next attempt is another overload. **Jitter** on the wait fixes it.
 _Avoid_: retry herd, herd
+
+**Retryable error**:
+An error that may not happen on the next attempt (a lost connection, a timeout, a rejection with a **retry_after**); only these are retried. An error that fails the same way every time (bad input, not found) is not retried.
+_Avoid_: transient error
+
+**Backoff**:
+The wait before the next attempt, growing with each retry: constant, exponential (each wait a factor longer than the last), and capped at a maximum.
+
+**Jitter**:
+A random spread added to a wait or a **TTL** so that callers or entries that started together do not act together. Full jitter draws the whole wait at random from zero up to the **Backoff** value.
+
+**Deadline**:
+The overall time budget for an operation, retries included, counted from its first attempt; no attempt starts once it has passed. Distinct from a maximum number of attempts, which bounds calls, not time.
+
+**Retry amplification**:
+Each layer of a call chain retries a failure from the layer below, which already retried, so the attempts multiply: 3 layers of 3 attempts make 27 calls at the bottom.
+_Avoid_: retry explosion
+
+**Idempotent operation**:
+An operation that has the same effect applied once or several times, so it is safe to retry after a lost response; a charge is made idempotent by an idempotency key sent on every attempt.
 
 **Token bucket**:
 A limiter that holds up to a capacity of tokens, starts full, charges each request a cost in tokens and refills at a steady rate; it allows a burst up to its capacity, then the sustained rate.
@@ -62,16 +82,18 @@ A limiter wrapper that applies **Fail open / fail closed** when its inner limite
 A test double whose limiter can be switched down to simulate a backend outage.
 
 **Failure switch**:
-A named `--switch` option on a demo that turns on one plausible failure so its effect can be observed (`wrong-victim`, `no-touch`, `clock-skew`, `stampede`, `scan`, `dead-entries`, `synchronized-expiry`, `burst`, `outage`, `retry-storm`, `edge-burst`, `distributed`).
+A named `--switch` option on a demo that turns on one plausible failure so its effect can be observed (`wrong-victim`, `no-touch`, `clock-skew`, `stampede`, `scan`, `dead-entries`, `synchronized-expiry`, `burst`, `outage`, `retry-storm`, `edge-burst`, `distributed`, `amplification`, `non-idempotent`, `no-deadline`, `ignore-retry-after`).
 
 **Failure-injection variant**:
 A deliberately buggy **LRUCache** or limiter that differs from the correct one in exactly one behaviour (`EvictsMostRecent`, `ForgetsToTouch` in `syslab/cache/faults.py`; `FixedWindow`, a **Sliding-window log** that forgets at fixed window boundaries, in `syslab/ratelimit_faults.py`), selected by a failure switch.
 
 ## Relationships
 - The **Lab** is studied by predicting what a **Failure switch** will do, running it, then reading the test that pins it.
-- A **Failure switch** such as `wrong-victim` or `no-touch` selects a **Failure-injection variant** of **LRUCache**; `clock-skew` uses **SkewedClock**; `outage` uses **FlakyLimiter**; `stampede` shows a **Cache stampede** with and without **Single-flight**; `retry-storm` shows a **Retry storm** on a drained **Token bucket**; `edge-burst` selects `FixedWindow` beside the **Sliding-window log**.
+- A **Failure switch** such as `wrong-victim` or `no-touch` selects a **Failure-injection variant** of **LRUCache**; `clock-skew` uses **SkewedClock**; `outage` uses **FlakyLimiter**; `stampede` shows a **Cache stampede** with and without **Single-flight**; `retry-storm` shows a **Retry storm** on a drained **Token bucket**, and in the retry demo the same callers with and without **Jitter**; `edge-burst` selects `FixedWindow` beside the **Sliding-window log**.
 - **LRUCache**, the **Token bucket** and the **Sliding-window log** all take a **Clock**, which tests replace with **ManualClock**.
 - **LRUCache** combines **TTL** with **Lazy expiry** and **Single-flight** loading to limit a **Cache stampede** within one process.
 - Every caller rejected by a limiter at the same moment is told the same **retry_after**, which turns into a **Retry storm** unless the wait is jittered.
+- A retry waits a **Backoff** (with or without **Jitter**) after a **Retryable error**, at least the **retry_after** when one is given, and stops at its attempt limit or its **Deadline**, whichever comes first.
+- Retrying only pays when the operation is an **Idempotent operation** and when one layer of the chain retries, not every layer (**Retry amplification**).
 - A **GuardedLimiter** wraps a limiter and applies its **Fail open / fail closed** decision.
 - The **Exercises** folder mirrors the **Lab**'s two topics but is written by hand under the **AI reviews, never writes** rule.

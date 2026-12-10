@@ -7,8 +7,9 @@ reasoned about. Standard library only at runtime. Python 3.12+.
 |---|---|---|
 | LRU cache with per-entry TTL | `syslab/cache/` | [README](syslab/cache/README.md) |
 | Token bucket + sliding-window rate limiters | `syslab/ratelimit/` | [README](syslab/ratelimit/README.md) |
+| Retry with backoff | `syslab/retry/` | [README](syslab/retry/README.md) |
 
-Next milestone (not here yet): retry with backoff, idempotent job queue.
+Next milestone (not here yet): idempotent job queue.
 
 ## Setup
 
@@ -21,13 +22,16 @@ ruff check . && ruff format --check .
 mypy                         # strict; config in pyproject.toml
 python benchmarks/bench_cache.py
 python benchmarks/bench_ratelimit.py
+python benchmarks/bench_retry.py
 python demos/cache_demo.py --switch wrong-victim      # failure switches, see part READMEs
 python demos/ratelimit_demo.py --switch outage --fail closed
+python demos/retry_demo.py --switch retry-storm
 ```
 
 ## Layout
 
-- `syslab/clock.py` - the injectable clock. Every time-dependent class takes `clock=`.
+- `syslab/clock.py` - the injectable clock. Every time-dependent class takes `clock=`; `retry` also
+  takes `sleep=` and `random=`.
   `ManualClock` (moves only when told, can go backwards) and `SkewedClock` (offset switch).
 - `syslab/ratelimit_faults.py` - the limiters' failure-injection variants (`FixedWindow`), next to
   `syslab/ratelimit/` rather than in it; the cache's are in `syslab/cache/faults.py`.
