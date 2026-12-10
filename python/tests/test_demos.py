@@ -47,6 +47,7 @@ SWITCHES = [
     # scan, dead-entries, synchronized-expiry, edge-burst and distributed: the part READMEs do not
     # quote these outcomes yet. Their switch-table rows are owed by #12 (the READMEs sit in the
     # guarded reference paths), so the outcome string here is the one those rows should quote.
+    # stale-fill's row, with the write-path section, is owed by #13 for the same reason.
     Switch(
         "cache_demo.py",
         ["--switch", "scan"],

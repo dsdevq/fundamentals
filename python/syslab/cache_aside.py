@@ -7,7 +7,13 @@ cache (invalidation), so the next read misses and loads the new value.
 
 It sits next to ``syslab/cache/`` rather than in it and uses ``LRUCache`` unchanged. A read is three
 steps, ``lookup``, ``load`` and ``fill``, so a test or a demo can stop a reader between any two and
-run a write in the gap: that gap is the stale fill. See syslab/cache/README.md.
+run a write in the gap: that gap is the stale fill.
+
+The mitigation is a versioned fill, chosen over a lease and a delayed second delete: it uses the
+version the store already keeps, refuses exactly the stale fills whatever the timing, and needs no
+extra round trip. A lease (the cache hands a token to the first miss and a delete voids it) works
+too but needs cache-server support; a delayed second delete works only when the reader is faster
+than the delay, which is a timing guess.
 """
 
 from __future__ import annotations

@@ -57,10 +57,10 @@ _Avoid_: stale set, cache poisoning (a security term)
 The **Stale fill** mitigation here: the cache side remembers the newest version it has seen for each key, from writes and fills, and refuses a fill that carries an older one. `versioned_fill=` on `CacheAside`.
 
 **Write-through**:
-A write updates the **Backing store** and the cache together before it returns, so the next read hits the new value. Described in the cache README, not implemented.
+A write updates the **Backing store** and the cache together before it returns, so the next read hits the new value. Not implemented in the lab.
 
 **Write-back**:
-A write updates the cache and returns; the **Backing store** is updated later, often in batches. Fast writes, and a crash loses what was not yet written back. Described in the cache README, not implemented.
+A write updates the cache and returns; the **Backing store** is updated later, often in batches. Fast writes, and a crash loses what was not yet written back. Not implemented in the lab.
 _Avoid_: write-behind (the same thing)
 
 **Retry storm**:
