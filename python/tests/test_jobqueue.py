@@ -139,7 +139,7 @@ def test_a_job_whose_last_lease_expired_is_dead_lettered_not_delivered() -> None
     assert [d.job.payload for d in q.dead_letters] == ["a", "b"]
 
 
-def test_redelivery_window_bounds_leases_plus_backoff() -> None:
+def test_redelivery_window_sums_leases_plus_longest_backoff() -> None:
     q = JobQueue(visibility_timeout=30, max_deliveries=3, redelivery=exponential(1.0))
     assert q.redelivery_window() == (30 + 1) + (30 + 2)
     jittered = JobQueue(visibility_timeout=30, max_deliveries=2, redelivery=full_jitter(10.0))

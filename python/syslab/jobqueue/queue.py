@@ -176,11 +176,13 @@ class JobQueue:
         return min((e.visible_at for e in self._entries.values()), default=None)
 
     def redelivery_window(self) -> float:
-        """Upper bound on the time from a job's first delivery to the start of its last one.
+        """Time from a job's first delivery to the start of its last one, when a worker takes it
+        the moment it becomes visible: a whole lease plus the longest backoff per redelivery.
 
-        Each redelivery waits at most a whole lease plus the longest backoff before it. A dedupe
-        store whose retention is shorter than this can forget a key while a duplicate is still on
-        its way. ``inf`` without ``max_deliveries``.
+        Not a guaranteed bound: queue backlog, and a late ``nack`` on an expired lease nobody took
+        over, add to it. It is the minimum retention for a dedupe store; shorter can forget a key
+        while a duplicate is still on its way, and real retention needs headroom beyond it.
+        ``inf`` without ``max_deliveries``.
         """
         if self.max_deliveries is None:
             return math.inf

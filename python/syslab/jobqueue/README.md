@@ -27,8 +27,10 @@ model the benchmark runs: many workers draining one queue in simulated time.
   be deduplicated.
 - The store keeps a key for `retention` seconds (alive strictly before `recorded + retention`) and
   drops expired keys from the front on each `record`, so its size is the keys of the last
-  `retention` seconds however long it runs. `queue.redelivery_window()` is the longest a duplicate
-  can take to arrive: for each redelivery a whole lease plus the longest backoff.
+  `retention` seconds however long it runs. `queue.redelivery_window()` is how long a duplicate
+  takes to arrive when a worker is free the moment it becomes visible: for each redelivery a whole
+  lease plus the longest backoff. Queue backlog and a late `nack` on an expired lease add to it, so
+  it is the minimum retention, not a bound.
 - `ordered=True` keeps per-`ordering_key` order: a job is not delivered while an earlier job with
   the same key is still in the queue, leased or waiting for its redelivery. Jobs with other keys,
   or none, pass it.
@@ -42,7 +44,7 @@ model the benchmark runs: many workers draining one queue in simulated time.
 |---|---|
 | Crash between effect and ack | The effect has happened but the queue does not know. The lease runs out and another worker runs the job again: a second charge, a second email. At-least-once means exactly this. |
 | Lease shorter than the job | The queue cannot tell a slow worker from a dead one. The lease runs out mid-job, a second worker takes the job, and both run it at once; the first worker's ack is then refused. |
-| Dedupe retention shorter than the redelivery window | The store forgets the key before the last duplicate arrives, so the duplicate runs the effect again. Retention must outlast leases plus backoffs for every allowed delivery. |
+| Dedupe retention shorter than the redelivery window | The store forgets the key before the last duplicate arrives, so the duplicate runs the effect again. Retention must outlast leases plus backoffs for every allowed delivery, with headroom for queue backlog and late nacks. |
 | Poison job without a max-delivery count | A job that always fails (bad payload, a bug) is redelivered forever, using a worker each time and never alerting anyone. |
 | Retry overtakes later jobs | A failed job waits out its backoff while later jobs for the same key are delivered: an account sees "close" before "open". A plain queue is FIFO only when nothing fails. |
 | Dedupe check and effect not atomic | If the effect commits and the worker dies before the key is recorded, the dedupe store never learns of it. Here nothing can fail between the two; in a real system they go in one transaction (or the effect itself is keyed, as in a unique constraint). |
@@ -58,7 +60,7 @@ model the benchmark runs: many workers draining one queue in simulated time.
   ack after and a crash repeats it (at least once). "Exactly once" is at-least-once delivery plus an
   idempotent effect, which is what the idempotency key buys.
 - **Dedupe retention**: longer retention catches later duplicates and costs memory in proportion to
-  the job rate. It must cover the redelivery window, and producer retries too if the producer reuses
+  the job rate. It must cover the redelivery window with headroom for backlog, and producer retries too if the producer reuses
   the key when it re-enqueues.
 - **Max deliveries**: too low dead-letters jobs that would pass after a transient outage; too high
   (or none) lets a poison job burn workers. A permanent error can go to the dead-letter list at once,

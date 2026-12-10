@@ -87,7 +87,7 @@ A key that names one effect (a payment, an email), made once by the producer and
 The consumer's record of the **Idempotency key**s it has processed, each kept for a retention; a delivery whose key it still holds is acked without running the effect. Spelled `DedupeStore` in code.
 
 **Redelivery window**:
-The longest a duplicate of a job can take to arrive after its first delivery: per redelivery, a whole **Visibility timeout** plus the longest **Backoff**. A **Dedupe store** whose retention is shorter forgets the key too early. `JobQueue.redelivery_window()`.
+How long a duplicate of a job takes to arrive after its first delivery when a worker takes it the moment it becomes visible: per redelivery, a whole **Visibility timeout** plus the longest **Backoff**. Queue backlog and a late nack on an expired lease add to it, so it is the minimum **Dedupe store** retention, not a bound: shorter forgets the key too early, and real retention needs headroom. `JobQueue.redelivery_window()`.
 
 **Max deliveries**:
 How many times the **Job queue** delivers one job before it gives up and moves it to the **Dead letter** list. `max_deliveries=None` means no limit.
@@ -135,6 +135,6 @@ A deliberately buggy **LRUCache** or limiter that differs from the correct one i
 - A retry waits a **Backoff** (with or without **Jitter**) after a **Retryable error**, at least the **retry_after** when one is given, and stops at its attempt limit or its **Deadline**, whichever comes first.
 - Retrying only pays when the operation is an **Idempotent operation** and when one layer of the chain retries, not every layer (**Retry amplification**).
 - The **Job queue** gives **At-least-once delivery** through **Lease**s that run out after the **Visibility timeout**; a nacked job waits a **Backoff** from the retry part before its redelivery, and a **Poison job** stops at **Max deliveries** as a **Dead letter**.
-- The consumer turns **At-least-once delivery** into one effect per **Idempotency key** with a **Dedupe store** whose retention covers the **Redelivery window**; `crash-before-ack`, `short-lease`, `short-retention`, `poison` and `out-of-order` each break one link of that chain.
+- The consumer turns **At-least-once delivery** into one effect per **Idempotency key** with a **Dedupe store** whose retention covers the **Redelivery window** with headroom; `crash-before-ack`, `short-lease`, `short-retention`, `poison` and `out-of-order` each break one link of that chain.
 - A **GuardedLimiter** wraps a limiter and applies its **Fail open / fail closed** decision.
 - The **Exercises** folder mirrors the **Lab**'s two topics but is written by hand under the **AI reviews, never writes** rule.
