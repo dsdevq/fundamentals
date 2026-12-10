@@ -12,40 +12,47 @@ from __future__ import annotations
 import argparse
 import threading
 import time
+from collections.abc import Sequence
 
 from syslab.cache import LRUCache
 from syslab.cache.faults import EvictsMostRecent, ForgetsToTouch
 from syslab.clock import ManualClock, SkewedClock
 
 
-def loop_workload(cache: LRUCache[int, str]) -> None:
+def loop_workload(cache: LRUCache[int, str]) -> float:
     """A hot key (0) read between every cold write: the textbook LRU-friendly pattern."""
     cache.put(0, "hot")
     for cold in range(1, 50):
         cache.put(cold, "cold")
         cache.get(0)
-    print(f"hit rate {cache.hits / (cache.hits + cache.misses):.0%}, evictions {cache.evictions}")
+    hit_rate = cache.hits / (cache.hits + cache.misses)
+    print(f"hit rate {hit_rate:.0%}, evictions {cache.evictions}")
+    return hit_rate
 
 
-def clock_skew() -> None:
+def clock_skew() -> tuple[str | None, str | None]:
+    """Returns what ``get`` gives after the +1h step, then after the -2h step."""
     clock = ManualClock(1000)
     skewed = SkewedClock(clock)
     cache = LRUCache[str, str](4, ttl=60, clock=skewed)
     cache.put("session", "alice")
     print("t=0s    session ->", cache.get("session"))
     skewed.skew(+3600)
-    print("clock stepped +1h  ->", cache.get("session"), "(valid session thrown away early)")
+    after_forward = cache.get("session")
+    print("clock stepped +1h  ->", after_forward, "(valid session thrown away early)")
     cache.put("session", "alice")
     skewed.skew(-7200)
     clock.advance(500)
+    after_back = cache.get("session")
     print(
         "clock stepped -2h, 500s real time later ->",
-        cache.get("session"),
+        after_back,
         "(60s TTL entry still served: stale data)",
     )
+    return after_forward, after_back
 
 
-def stampede(single_flight: bool, threads: int = 20) -> None:
+def stampede(single_flight: bool, threads: int = 20) -> int:
     """Cache stampede: N threads miss one key together; single-flight lets one reach the backend."""
     cache = LRUCache[str, int](8)
     calls = 0
@@ -67,9 +74,14 @@ def stampede(single_flight: bool, threads: int = 20) -> None:
     for t in workers:
         t.join()
     print(f"{threads} concurrent misses, single_flight={single_flight}: backend called {calls}x")
+    return calls
 
 
-def main() -> None:
+type Outcome = float | tuple[str | None, str | None] | int
+
+
+def main(argv: Sequence[str] | None = None) -> Outcome:
+    """Run one switch; return what it prints so tests/test_demos.py can check it."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument(
         "--switch",
@@ -77,17 +89,16 @@ def main() -> None:
         choices=["baseline", "wrong-victim", "no-touch", "clock-skew", "stampede"],
     )
     ap.add_argument("--no-single-flight", action="store_true")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     if a.switch == "baseline":
-        loop_workload(LRUCache(3))
-    elif a.switch == "wrong-victim":
-        loop_workload(EvictsMostRecent(3))
-    elif a.switch == "no-touch":
-        loop_workload(ForgetsToTouch(3))
-    elif a.switch == "clock-skew":
-        clock_skew()
-    else:
-        stampede(single_flight=not a.no_single_flight)
+        return loop_workload(LRUCache(3))
+    if a.switch == "wrong-victim":
+        return loop_workload(EvictsMostRecent(3))
+    if a.switch == "no-touch":
+        return loop_workload(ForgetsToTouch(3))
+    if a.switch == "clock-skew":
+        return clock_skew()
+    return stampede(single_flight=not a.no_single_flight)
 
 
 if __name__ == "__main__":

@@ -53,13 +53,17 @@ something that cannot take the overload (a payment provider, a login endpoint un
 
 `python demos/ratelimit_demo.py --switch NAME`
 
-| Switch | Demonstrates |
-|---|---|
-| `burst` | Same 5/s sustained rate: bucket (cap 20) lets 20 through instantly, the window lets 5. |
-| `clock-skew` | `SkewedClock`: +1h refills both fully; -2h leaves both limiters rejecting. |
-| `outage --fail open` | Backend down: every request allowed, `FlakyLimiter.down = True`. |
-| `outage --fail closed` | Backend down: every request rejected. |
-| `retry-storm` | 1000 clients retry at the same instant after a drained bucket: 1 allowed, 999 retry again in lockstep. |
+Predict first: each row gives the command and the question. Run it, then open the answer, which
+names the test that pins the behaviour. `tests/test_demos.py` fails if a demo drifts from the
+outcome quoted here.
+
+| Run | Predict | Answer |
+|---|---|---|
+| `--switch burst` | Both at 5/s sustained, a bucket of 20 and a window of 5 per second: how many of an instant burst of 30 does each let through? | <details><summary>outcome, test</summary>Bucket 20, window 5. Pinned by <code>tests/test_token_bucket.py::test_instant_burst_bucket_allows_capacity_where_a_same_rate_window_allows_limit</code>.</details> |
+| `--switch clock-skew` | Drain both, step the clock +1h, then -2h: how many of 5 requests does each allow after each step? | <details><summary>outcome, test</summary>+1h refills both fully (5 of 5); -2h leaves both rejecting (0 of 5). Pinned by <code>tests/test_sliding_window.py::test_skew_forward_refills_a_drained_limiter_and_skew_back_leaves_it_rejecting</code>.</details> |
+| `--switch outage --fail open` | `FlakyLimiter.down = True` under `FailPolicy.OPEN`: what happens to requests? | <details><summary>outcome, test</summary>Every request allowed: no protection during the outage. Pinned by <code>tests/test_guard.py::test_fail_open_lets_everything_through_during_outage</code>.</details> |
+| `--switch outage --fail closed` | The same outage under `FailPolicy.CLOSED`: what happens to requests? | <details><summary>outcome, test</summary>Every request rejected, legitimate users included. Pinned by <code>tests/test_guard.py::test_fail_closed_rejects_everything_during_outage</code>.</details> |
+| `--switch retry-storm` | A bucket of 10 at 10/s, drained; 1000 rejected clients all retry after the same `retry_after`: how many get in? | <details><summary>outcome, test</summary>1 allowed, 999 rejected again and retrying in lockstep (add jitter to Retry-After). Pinned by <code>tests/test_token_bucket.py::test_rejected_clients_all_retry_at_one_instant_and_mostly_fail_again</code>.</details> |
 
 `python benchmarks/bench_ratelimit.py` prints per-call cost and allowed fraction for both limiters
 at 10x overload, and the window log's memory growth.

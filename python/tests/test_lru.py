@@ -4,7 +4,7 @@ import pytest
 
 from syslab.cache import LRUCache
 from syslab.cache.faults import EvictsMostRecent, ForgetsToTouch
-from syslab.clock import ManualClock
+from syslab.clock import ManualClock, SkewedClock
 
 
 def test_basic_get_put_and_miss_default() -> None:
@@ -134,6 +134,19 @@ def test_clock_going_backwards_extends_lifetime_documented_behaviour() -> None:
     assert c.get("a") is None
 
 
+def test_skewed_clock_forward_expires_a_live_entry_and_back_serves_a_stale_one() -> None:
+    clock = ManualClock(1000)
+    skewed = SkewedClock(clock)
+    c = LRUCache[str, str](4, ttl=60, clock=skewed)
+    c.put("session", "alice")
+    skewed.skew(+3600)  # no real time passed, the entry is 1h "old"
+    assert c.get("session") is None
+    c.put("session", "alice")
+    skewed.skew(-7200)
+    clock.advance(500)  # 500s of real time on a 60s TTL
+    assert c.get("session") == "alice"
+
+
 def test_delete() -> None:
     c = LRUCache[str, int](2)
     c.put("a", 1)
@@ -142,6 +155,27 @@ def test_delete() -> None:
 
 
 # -- fault-injection variants ---------------------------------------------------------------
+
+
+def _hot_key_loop_hit_rate(cache: LRUCache[int, str]) -> float:
+    """Hot key 0 read after each of 49 cold writes: the loop demos/cache_demo.py runs."""
+    cache.put(0, "hot")
+    for cold in range(1, 50):
+        cache.put(cold, "cold")
+        cache.get(0)
+    return cache.hits / (cache.hits + cache.misses)
+
+
+def test_lru_keeps_the_hot_key_on_a_loop_bigger_than_the_cache() -> None:
+    assert _hot_key_loop_hit_rate(LRUCache[int, str](3)) == 1.0
+
+
+def test_evicts_most_recent_variant_collapses_the_hit_rate_on_a_hot_key_loop() -> None:
+    assert _hot_key_loop_hit_rate(EvictsMostRecent[int, str](3)) < 0.1
+
+
+def test_forgets_to_touch_variant_collapses_the_hit_rate_on_a_hot_key_loop() -> None:
+    assert _hot_key_loop_hit_rate(ForgetsToTouch[int, str](3)) < 0.1
 
 
 def test_evicts_most_recent_variant_loses_the_hot_key() -> None:
