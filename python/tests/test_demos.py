@@ -2,9 +2,9 @@
 
 Each demo's ``main(argv)`` returns the numbers the switch prints. A row below holds the outcome the
 part README quotes for that switch (syslab/cache/README.md, syslab/ratelimit/README.md,
-syslab/retry/README.md) and a check of the returned numbers against it, so a demo that drifts from
-its README fails CI. The behaviour
-itself is pinned by the test the README names for the switch, in the part's own test file.
+syslab/retry/README.md, syslab/jobqueue/README.md) and a check of the returned numbers against
+it, so a demo that drifts from its README fails CI. The behaviour itself is
+pinned by the test the README names for the switch, in the part's own test file.
 
 Warnings are errors here (pyproject filterwarnings), so a demo that starts warning fails too.
 """
@@ -137,6 +137,36 @@ SWITCHES = [
         "ignoring retry_after: 8 rejected calls; honouring it: 1",
         lambda rejected: rejected == (8, 1),
     ),
+    Switch(
+        "jobqueue_demo.py",
+        ["--switch", "crash-before-ack"],
+        "no idempotency key: charged twice; one key per payment: once",
+        lambda charges: charges == (2, 1),
+    ),
+    Switch(
+        "jobqueue_demo.py",
+        ["--switch", "short-lease"],
+        "1s lease on a 3s job: 2 workers run it at once; 10s lease: 1",
+        lambda holders: holders == (2, 1),
+    ),
+    Switch(
+        "jobqueue_demo.py",
+        ["--switch", "short-retention"],
+        "retention 10s: email sent twice; retention past the 63s redelivery window: once",
+        lambda sent: sent == (2, 1),
+    ),
+    Switch(
+        "jobqueue_demo.py",
+        ["--switch", "poison"],
+        "no max-delivery count: 65 deliveries in 1h and still queued; max 5: 5, then dead-lettered",
+        lambda deliveries: deliveries == (65, 5),
+    ),
+    Switch(
+        "jobqueue_demo.py",
+        ["--switch", "out-of-order"],
+        "plain queue: applied 2, 3, 1; ordered by account: 1, 2, 3",
+        lambda orders: orders == ((2, 3, 1), (1, 2, 3)),
+    ),
 ]
 
 
@@ -150,7 +180,9 @@ def test_failure_switch_shows_the_outcome_its_readme_quotes(
     assert switch.holds(outcome), f"README quotes {switch.readme!r}, the demo returned {outcome!r}"
 
 
-@pytest.mark.parametrize("script", ["cache_demo.py", "ratelimit_demo.py", "retry_demo.py"])
+@pytest.mark.parametrize(
+    "script", ["cache_demo.py", "ratelimit_demo.py", "retry_demo.py", "jobqueue_demo.py"]
+)
 def test_unknown_switch_is_refused(
     script: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

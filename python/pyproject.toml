@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "syslab"
 version = "0.1.0"
-description = "Systems fundamentals lab: LRU/TTL cache, rate limiters and retry with backoff, with failure injection."
+description = "Systems fundamentals lab: LRU/TTL cache, rate limiters, retry with backoff and an idempotent job queue, with failure injection."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = []  # standard library only at runtime

@@ -1,5 +1,5 @@
 # Fundamentals
-A systems-fundamentals lab: small standard-library reference implementations of classic interview systems (an LRU cache with TTL, rate limiters and retry with backoff), each with tests, a benchmark and failure-injection switches, plus a separate folder for the owner's hand-written solutions. The glossary covers the `syslab` Python package and the exercises rule.
+A systems-fundamentals lab: small standard-library reference implementations of classic interview systems (an LRU cache with TTL, rate limiters, retry with backoff and an idempotent job queue), each with tests, a benchmark and failure-injection switches, plus a separate folder for the owner's hand-written solutions. The glossary covers the `syslab` Python package and the exercises rule.
 
 ## Language
 
@@ -61,7 +61,46 @@ Each layer of a call chain retries a failure from the layer below, which already
 _Avoid_: retry explosion
 
 **Idempotent operation**:
-An operation that has the same effect applied once or several times, so it is safe to retry after a lost response; a charge is made idempotent by an idempotency key sent on every attempt.
+An operation that has the same effect applied once or several times, so it is safe to retry after a lost response; a charge is made idempotent by an **Idempotency key** sent on every attempt.
+
+**Job queue**:
+The `syslab/jobqueue/` part: producers enqueue jobs, workers take them one at a time, and the queue redelivers a job until a worker acks it. Spelled `JobQueue` in code.
+_Avoid_: message queue, task queue (the same thing under other products' names)
+
+**At-least-once delivery**:
+The **Job queue**'s guarantee: every job is delivered until it is acked, so a job may be delivered, and its effect applied, more than once. At-most-once (ack before the effect) loses jobs instead; "exactly once" is at-least-once plus an **Idempotent operation**.
+
+**Lease**:
+One delivery of a job to one worker, during which no other worker sees it. It lasts the **Visibility timeout**; when it runs out the job is visible again and is redelivered. An ack or nack from a worker whose lease was taken over is refused.
+
+**Visibility timeout**:
+How long a **Lease** lasts, `visibility_timeout=` in code. Too short and a slow job runs on two workers at once; too long and a crashed worker's job waits out the whole lease.
+_Avoid_: lease timeout (say **Lease** for the delivery, **Visibility timeout** for its length)
+
+**Ack / nack**:
+A worker's answer for a **Lease**: ack removes the job (done); nack hands it back early (failed), and it is redelivered after a **Backoff**. A crash sends neither, so the **Lease** runs out.
+
+**Idempotency key**:
+A key that names one effect (a payment, an email), made once by the producer and carried by every attempt or delivery of it, so the consumer can tell a duplicate from new work. `idempotency_key=` on a job.
+
+**Dedupe store**:
+The consumer's record of the **Idempotency key**s it has processed, each kept for a retention; a delivery whose key it still holds is acked without running the effect. Spelled `DedupeStore` in code.
+
+**Redelivery window**:
+How long a duplicate of a job takes to arrive after its first delivery when a worker takes it the moment it becomes visible: per redelivery, a whole **Visibility timeout** plus the longest **Backoff**. Queue backlog and a late nack on an expired lease add to it, so it is the minimum **Dedupe store** retention, not a bound: shorter forgets the key too early, and real retention needs headroom. `JobQueue.redelivery_window()`.
+
+**Max deliveries**:
+How many times the **Job queue** delivers one job before it gives up and moves it to the **Dead letter** list. `max_deliveries=None` means no limit.
+
+**Poison job**:
+A job that fails on every delivery (a payload the handler cannot parse, a bug); without **Max deliveries** it is redelivered forever.
+
+**Dead letter**:
+A job set aside after using up its **Max deliveries**, kept for a human to look at instead of being delivered again. `JobQueue.dead_letters`.
+_Avoid_: DLQ (spell it out)
+
+**Ordering key**:
+A key grouping jobs whose order matters (one account); with `ordered=True` a job is not delivered while an earlier job with its key is still in the queue. Without it, a retried job is overtaken by later ones.
 
 **Token bucket**:
 A limiter that holds up to a capacity of tokens, starts full, charges each request a cost in tokens and refills at a steady rate; it allows a burst up to its capacity, then the sustained rate.
@@ -82,7 +121,7 @@ A limiter wrapper that applies **Fail open / fail closed** when its inner limite
 A test double whose limiter can be switched down to simulate a backend outage.
 
 **Failure switch**:
-A named `--switch` option on a demo that turns on one plausible failure so its effect can be observed (`wrong-victim`, `no-touch`, `clock-skew`, `stampede`, `scan`, `dead-entries`, `synchronized-expiry`, `burst`, `outage`, `retry-storm`, `edge-burst`, `distributed`, `amplification`, `non-idempotent`, `no-deadline`, `ignore-retry-after`).
+A named `--switch` option on a demo that turns on one plausible failure so its effect can be observed (`wrong-victim`, `no-touch`, `clock-skew`, `stampede`, `scan`, `dead-entries`, `synchronized-expiry`, `burst`, `outage`, `retry-storm`, `edge-burst`, `distributed`, `amplification`, `non-idempotent`, `no-deadline`, `ignore-retry-after`, `crash-before-ack`, `short-lease`, `short-retention`, `poison`, `out-of-order`).
 
 **Failure-injection variant**:
 A deliberately buggy **LRUCache** or limiter that differs from the correct one in exactly one behaviour (`EvictsMostRecent`, `ForgetsToTouch` in `syslab/cache/faults.py`; `FixedWindow`, a **Sliding-window log** that forgets at fixed window boundaries, in `syslab/ratelimit_faults.py`), selected by a failure switch.
@@ -95,5 +134,7 @@ A deliberately buggy **LRUCache** or limiter that differs from the correct one i
 - Every caller rejected by a limiter at the same moment is told the same **retry_after**, which turns into a **Retry storm** unless the wait is jittered.
 - A retry waits a **Backoff** (with or without **Jitter**) after a **Retryable error**, at least the **retry_after** when one is given, and stops at its attempt limit or its **Deadline**, whichever comes first.
 - Retrying only pays when the operation is an **Idempotent operation** and when one layer of the chain retries, not every layer (**Retry amplification**).
+- The **Job queue** gives **At-least-once delivery** through **Lease**s that run out after the **Visibility timeout**; a nacked job waits a **Backoff** from the retry part before its redelivery, and a **Poison job** stops at **Max deliveries** as a **Dead letter**.
+- The consumer turns **At-least-once delivery** into one effect per **Idempotency key** with a **Dedupe store** whose retention covers the **Redelivery window** with headroom; `crash-before-ack`, `short-lease`, `short-retention`, `poison` and `out-of-order` each break one link of that chain.
 - A **GuardedLimiter** wraps a limiter and applies its **Fail open / fail closed** decision.
 - The **Exercises** folder mirrors the **Lab**'s two topics but is written by hand under the **AI reviews, never writes** rule.
