@@ -93,11 +93,6 @@ def test_clock_backwards_freezes_time_and_never_loosens() -> None:
     assert w.allow()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="owed by #11: retry_after measures the wait in frozen time, not on the clock; "
-    "syslab/ratelimit/ is a guarded reference path the agent does not edit",
-)
 def test_retry_after_a_clock_step_back_is_the_wait_until_the_clock_catches_up() -> None:
     clock = ManualClock(10_000)
     w = SlidingWindowLimiter(1, 10, clock=clock)

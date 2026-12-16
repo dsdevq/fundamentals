@@ -28,7 +28,7 @@ class SlidingWindowLimiter:
 
     def allow(self) -> bool:
         with self._lock:
-            now = self._now()
+            now = self._now(self._clock())
             self._expire(now)
             if len(self._stamps) >= self.limit:
                 return False
@@ -38,19 +38,23 @@ class SlidingWindowLimiter:
     def retry_after(self) -> float:
         """Seconds until a request would be accepted (``inf`` if limit is 0)."""
         with self._lock:
-            now = self._now()
+            reading = self._clock()
+            now = self._now(reading)
             self._expire(now)
             if len(self._stamps) < self.limit:
                 return 0.0
             if not self._stamps:  # limit == 0
                 return float("inf")
-            return self._stamps[0] + self.window - now
+            # Measure on the clock, not in frozen time: after a backwards jump only the clock
+            # reaching the oldest request's expiry lets the next one in, so the wait includes the
+            # jump.
+            return self._stamps[0] + self.window - reading
 
-    def _now(self) -> float:
+    def _now(self, reading: float) -> float:
         # Never let time go backwards for our own bookkeeping: the deque must stay sorted.
         # Consequence: after a backwards jump, time is frozen until the clock catches up, so the
         # limiter gets stricter, never looser.
-        self._latest = max(self._latest, self._clock())
+        self._latest = max(self._latest, reading)
         return self._latest
 
     def _expire(self, now: float) -> None:
