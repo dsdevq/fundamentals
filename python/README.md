@@ -40,6 +40,8 @@ python demos/jobqueue_demo.py --switch crash-before-ack
   `syslab/cache/` rather than in it, built on `LRUCache` unchanged.
 - `tests/` - edge cases: capacity 0 and 1, TTL boundary, refill and burst, clock going backwards.
   `test_gates.py` checks that ruff, mypy and warnings-as-errors each block a bad file.
+- `tests/domain/` - the owner-blessed cases, one test per numbered case; each docstring is the interview
+  question with its input and expected result. Agents do not edit these.
 - `benchmarks/` - micro-benchmarks that print results. Absolute numbers depend on the machine;
   compare the rows to each other, not to anyone else's table.
 - `demos/` - one command per failure switch.

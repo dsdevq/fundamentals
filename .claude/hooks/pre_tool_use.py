@@ -16,6 +16,9 @@ REFERENCE = (
     "python/syslab/ratelimit/",
     "python/syslab/clock.py",
 )
+# Tests of the cases the owner blessed in fundamentals#7. Their expected values are the owner's, so a red one is
+# a finding about the code and is never made green by editing the test.
+BLESSED = "python/tests/domain/"
 _CLIENTS = r"socket|ssl|urllib3|requests|httpx|aiohttp|ftplib|smtplib|urllib\.request|http\.client"
 NETWORK_IMPORT = re.compile(
     rf"^[ \t]*import[ \t]+[^#\n]*(?<![\w.])(?:{_CLIENTS})\b"
@@ -36,6 +39,11 @@ RULES = [
         "reference-solution",
         lambda p, text: p.startswith(REFERENCE),
         "this is a solved reference solution and is not edited by the agent. Ask the owner, or add a new module next to it",
+    ),
+    (
+        "owner-blessed-tests",
+        lambda p, text: p.startswith(BLESSED),
+        "these tests are blessed by the owner and are not edited by the agent. If one fails, file a bug; a case changes only when the owner changes it",
     ),
     (
         "no-network-in-tests",

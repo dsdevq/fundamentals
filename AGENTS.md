@@ -9,6 +9,9 @@ Systems-fundamentals lab for interview prep. Python 3.12, standard library at ru
 - `exercises/`: the owner's hand-written rate limiter and LRU/TTL cache. AI reviews, never writes:
   review comments, questions and test ideas only, no solution code, no edits to the owner's tests.
 
+`python/tests/domain/` holds the tests of the cases the owner blessed. Agents never edit it (the PreToolUse
+hook blocks it); a failing case is filed as a bug.
+
 ## Pointers
 
 - Before touching `python/`: [python/README.md](python/README.md) (layout, setup), then the README of
