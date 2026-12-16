@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Outer-loop attribution for the repo harness: one JSON summary over a window of no-mistakes runs.
+"""Outer-loop attribution for the repo harness: one JSON summary of the hook log and, where it exists,
+a window of no-mistakes runs.
 
 Same shape as finance-sentry's scripts/harness/attribution.py (issue 1472); only the domain constants
 differ (LINKED_ONLY_DOCS, CLASS_RULES, --repo-match) and the hook log is also summarised per Claude
 Code session. When the two copies agree they are extracted into one shared harness kit.
 
 Reads, never writes (the only write is the optional --out target):
-  <state-dir>/state.sqlite          opened read-only (SQLite URI mode=ro)
+  <state-dir>/state.sqlite          opened read-only (SQLite URI mode=ro); optional unless --state-dir is given
   <state-dir>/logs/<run>/review.log, push.log, rebase.log     (test.log is never opened)
-  .claude/hooks.log.jsonl           one or more files via --hooks-log
+  the hook log                      $FUND_HOOK_LOG, else
+                                    ${XDG_STATE_HOME:-~/.local/state}/fundamentals-harness/hooks.log.jsonl;
+                                    one or more other files via --hooks-log
 
 No model call, no network, no secrets: only counts, run ids, branch names and finding ids leave
 this script; finding text is used for classification and is not emitted.
@@ -70,6 +73,11 @@ def classify_owner(finding, selected):
     if action == "ask-user" and (classify_class(finding) == "scope" or "intent" in text or "brief" in text):
         return "decomposition"         # the brief or spec left the choice open
     return "disposition"               # worker or fixer own the defect
+
+
+def default_hooks_log():
+    state = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
+    return os.environ.get("FUND_HOOK_LOG") or os.path.join(state, "fundamentals-harness", "hooks.log.jsonl")
 
 
 def open_ro(state_dir):
@@ -171,16 +179,22 @@ def summarize_hooks(paths, warnings, sessions=10):
 
 def build(args):
     warnings = []
-    conn = open_ro(args.state_dir)
+    state_dir = args.state_dir or os.path.expanduser("~/.no-mistakes")
+    conn = None
+    # A state dir the caller named must exist; the default one is absent wherever no-mistakes is not used.
+    if args.state_dir or os.path.exists(os.path.join(state_dir, "state.sqlite")):
+        conn = open_ro(state_dir)
+    else:
+        warnings.append({"source": "state.sqlite", "problem": "absent, no runs counted"})
     try:
-        runs = pick_runs(conn, args.repo_match, args.window, args.since_ts)
+        runs = pick_runs(conn, args.repo_match, args.window, args.since_ts) if conn else []
         per_run, owners, classes = [], Counter(), Counter()
         class_runs = defaultdict(set)
         owner_class = defaultdict(Counter)
         conflicts = pushes = 0
         for run_id, branch, status, created in runs:
             findings, review_rounds = run_findings(conn, run_id, warnings)
-            logdir = os.path.join(args.state_dir, "logs", run_id)
+            logdir = os.path.join(state_dir, "logs", run_id)
             rebase = read_lines(os.path.join(logdir, "rebase.log"), warnings, "rebase.log")
             push = read_lines(os.path.join(logdir, "push.log"), warnings, "push.log")
             review = read_lines(os.path.join(logdir, "review.log"), warnings, "review.log")
@@ -199,7 +213,8 @@ def build(args):
                             "review_rounds": review_rounds, "fix_rounds": fix_rounds,
                             "findings": len(findings), "rebase_conflicts": run_conflicts, "pushes": run_pushes})
     finally:
-        conn.close()
+        if conn:
+            conn.close()
     n = len(per_run)
     rounds = [r["review_rounds"] for r in per_run]
     summary = {
@@ -216,7 +231,7 @@ def build(args):
                           "mean": round(sum(rounds) / n, 2) if n else 0, "max": max(rounds) if rounds else 0},
         "rebase_conflicts": conflicts,
         "pushes": pushes,
-        "hooks": summarize_hooks(args.hooks_log, warnings, getattr(args, "sessions", 10)),
+        "hooks": summarize_hooks(args.hooks_log or [default_hooks_log()], warnings, getattr(args, "sessions", 10)),
         "runs": per_run,
         "warnings": warnings,
     }
@@ -229,7 +244,7 @@ def main(argv=None):
     ap.add_argument("--since-ts", type=int, default=None, help="epoch; take the first N runs created at or after it")
     ap.add_argument("--repo-match", default="fundamentals")
     ap.add_argument("--sessions", type=int, default=10, help="hook-log sessions to list, earliest first (default 10)")
-    ap.add_argument("--state-dir", default=os.path.expanduser("~/.no-mistakes"))
+    ap.add_argument("--state-dir", help="no-mistakes state (default ~/.no-mistakes, skipped when absent)")
     ap.add_argument("--hooks-log", action="append", default=[])
     ap.add_argument("--out")
     args = ap.parse_args(argv)

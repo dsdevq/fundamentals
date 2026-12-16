@@ -4,6 +4,20 @@ The hooks and gates (exercises 3, 4, 6) act inside a session. The outer loop mea
 sessions: which findings recur, which hooks fire, which mechanisms earned their keep. Deterministic part:
 `scripts/harness/attribution.py`. Judgement part: the owner, reading its JSON. Nothing here decides.
 
+## Where the hooks run
+
+- In a Claude Code session opened by hand, `.claude/settings.json` registers all four hooks.
+- Under Infinitary, crew sessions load no `.claude/settings.json`. Infinitary runs the three `PreToolUse` and
+  `PostToolUse` hooks itself, each once the owner turns it on in Settings, from a kept copy of the file alone.
+  So each of the three scripts is self-contained, and a changed one keeps running as its old copy until the
+  owner turns it on again.
+- Stop hooks do not run under Infinitary. There CI is the gate for a red run; `stop_check.py` stays for
+  sessions opened by hand.
+- `post_tool_use.py` formats only where `ruff` is on the `PATH`; elsewhere it logs `warn:tool-missing:ruff`.
+
+Every hook appends to one log outside the working copy, so it outlives the worktree a session ran in:
+`$FUND_HOOK_LOG` when set, else `${XDG_STATE_HOME:-~/.local/state}/fundamentals-harness/hooks.log.jsonl`.
+
 ## Per session: the retro step
 
 At the end of each working session, before closing it, answer in five lines (Pocock's `retro` skill is
@@ -21,13 +35,14 @@ A pattern seen in two retros is a defect class; the script counts the same thing
 ## Per window: the script
 
 ```sh
-python3 scripts/harness/attribution.py --window 10 --sessions 10 \
-  --hooks-log .claude/hooks.log.jsonl --out docs/harness/first-run.json
+python3 scripts/harness/attribution.py --window 10 --sessions 10 --out summary.json
 ```
 
-- Reads `~/.no-mistakes/state.sqlite` read-only, `review.log`, `push.log`, `rebase.log` per run (never
-  `test.log`), and the hook log (`.claude/hooks.log.jsonl`, git-ignored, local to each checkout; pass
-  `--hooks-log` more than once to merge logs).
+- Reads the hook log from the path above; pass `--hooks-log` (more than once to merge files) to read others,
+  such as a checkout's older `.claude/hooks.log.jsonl` or another computer's log.
+- Where `~/.no-mistakes/state.sqlite` exists it is read read-only, with `review.log`, `push.log`, `rebase.log`
+  per run (never `test.log`). The state is optional: without it the JSON has the hook counts, no runs and a
+  warning. A missing `--state-dir` named on the command line is an error.
 - Writes one JSON: findings by owner class (disposition, gate_error, decomposition, harness_load),
   recurrence per defect class, review rounds per run, hook fires and blocks per hook and per session,
   rebase conflicts. No model call, no network; finding text is classified but never emitted.

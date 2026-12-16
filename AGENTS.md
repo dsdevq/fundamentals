@@ -48,3 +48,6 @@ A failure switch turns on one plausible bug (a single-method subclass in `syslab
 here is dead, or a rule in `.claude/rules/` has no live `paths:` filter; `tests/harness/run.sh` proves
 that gate in both directions. Detail goes in the folder it concerns, linked from here.
 Outer loop (per-session retro, cross-session attribution script): [docs/harness/outer-loop.md](docs/harness/outer-loop.md).
+Hooks in `.claude/hooks/`: Infinitary runs the PreToolUse and PostToolUse ones once turned on in its Settings, each
+as a lone copy, so they import nothing from beside themselves. Stop hooks do not run under Infinitary: CI is the
+red-run gate there, and `stop_check.py` is for Claude Code sessions opened by hand.
