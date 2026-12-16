@@ -15,4 +15,3 @@ Behaviour, failure modes and trade-offs: [python/syslab/cache/README.md](../../p
 - A new variant gets a `--switch` in `cache_demo.py` and a test in `test_lru.py` that pins the hit-rate
   or ordering it breaks. In the same change the README switch table gets its row (command, predict
   question, collapsed answer naming that test) and `tests/test_demos.py` a row checking its outcome.
-- Concurrency tests order threads with `threading.Event` and `Barrier`; a bare `sleep` makes them flaky.
