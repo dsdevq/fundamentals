@@ -20,6 +20,8 @@ jobs:
       - run: ruff format --check .
       - run: mypy
       - run: pytest
+      - name: Blessed case 1 passes on this code and fails under the no-touch switch
+        run: pytest -v tests/test_domain_switch.py
   exercises:
     runs-on: ubuntu-latest
     defaults:

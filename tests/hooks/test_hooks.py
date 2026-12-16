@@ -84,6 +84,24 @@ class PreToolUseTests(HookCase):
         r = self.run_script([sys.executable, os.path.join(HOOKS, "pre_tool_use.py")], event)
         self.assertEqual(r.returncode, 2)
 
+    def test_blocked_edit_of_an_owner_blessed_domain_test(self):
+        """fundamentals#7, exercise 5: agents never edit python/tests/domain/."""
+        for tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
+            for p in ("python/tests/domain/test_domain_cache.py", "python/tests/domain/conftest.py"):
+                with self.subTest(tool=tool, path=p):
+                    r = self.run_file_hook("pre_tool_use.py", tool, p)
+                    self.assertEqual(r.returncode, 2)
+                    self.assertIn("owner-blessed-tests", r.stderr)
+                    self.assertEqual(self.last_log()["decision"], "block:owner-blessed-tests")
+
+    def test_allowed_edit_of_a_test_beside_the_owner_blessed_folder(self):
+        """fundamentals#7, exercise 5: the lock is that folder only; the agent's own tests stay editable."""
+        for p in ("python/tests/test_domain_switch.py", "python/tests/test_lru.py", "python/tests/domain_helpers.py"):
+            with self.subTest(p):
+                r = self.run_file_hook("pre_tool_use.py", "Edit", p, {"new_string": "x = 1"})
+                self.assertEqual((r.returncode, r.stderr), (0, ""))
+                self.assertEqual(self.last_log()["decision"], "allow")
+
     def test_blocked_network_import_in_a_test(self):
         bodies = (
             "import requests\n",
