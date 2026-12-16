@@ -14,6 +14,7 @@ import os
 import sqlite3
 import tempfile
 import unittest
+from unittest import mock
 
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 SCRIPT = os.path.join(REPO, "scripts", "harness", "attribution.py")
@@ -172,6 +173,48 @@ class AllowedCases(Fixture):
     def test_missing_hook_log_is_empty_not_fatal(self):
         s = self.summary(hooks_log=[os.path.join(self.tmp.name, "absent.jsonl")])
         self.assertEqual(s["hooks"]["total_fires"], 0)
+
+
+class WithoutFlags(Fixture):
+    """fundamentals#7: the hook log is read from its durable home, and no-mistakes state is optional."""
+
+    def summary_with_env(self, **env):
+        clean = {k: v for k, v in os.environ.items() if k not in ("FUND_HOOK_LOG", "XDG_STATE_HOME")}
+        home = os.path.join(self.tmp.name, "home")
+        with mock.patch.dict(os.environ, dict(clean, HOME=home, **env), clear=True):
+            return self.summary(state_dir=None, hooks_log=[])
+
+    def write_log(self, *parts):
+        path = os.path.join(self.tmp.name, *parts)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as fh:
+            fh.write('{"ts":"2026-12-16T10:00:00Z","session":"crew-1","hook":"PreToolUse","file":"m","decision":"block:dangerous-git"}\n')
+        return path
+
+    def test_hook_log_under_the_home_state_folder(self):
+        self.write_log("home", ".local", "state", "fundamentals-harness", "hooks.log.jsonl")
+        hooks = self.summary_with_env()["hooks"]
+        self.assertEqual((hooks["total_fires"], hooks["total_blocks"], hooks["sessions"]["seen"]), (1, 1, 1))
+
+    def test_hook_log_under_xdg_state_home(self):
+        self.write_log("xdg", "fundamentals-harness", "hooks.log.jsonl")
+        hooks = self.summary_with_env(XDG_STATE_HOME=os.path.join(self.tmp.name, "xdg"))["hooks"]
+        self.assertEqual(hooks["total_fires"], 1)
+
+    def test_hook_log_from_fund_hook_log(self):
+        path = self.write_log("override.jsonl")
+        self.assertEqual(self.summary_with_env(FUND_HOOK_LOG=path)["hooks"]["total_fires"], 1)
+
+    def test_absent_default_state_reports_hooks_and_no_runs(self):
+        path = self.write_log("override.jsonl")
+        s = self.summary_with_env(FUND_HOOK_LOG=path)
+        self.assertEqual((s["window"]["runs"], s["runs"], s["hooks"]["total_fires"]), (0, [], 1))
+        self.assertIn({"source": "state.sqlite", "problem": "absent, no runs counted"}, s["warnings"])
+
+    def test_present_default_state_is_read(self):
+        os.makedirs(os.path.join(self.tmp.name, "home"))
+        os.symlink(self.state, os.path.join(self.tmp.name, "home", ".no-mistakes"))
+        self.assertEqual([r["run"] for r in self.summary_with_env()["runs"]], ["A", "B", "C"])
 
 
 class BlockedCases(Fixture):
