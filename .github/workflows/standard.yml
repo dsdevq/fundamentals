@@ -1,0 +1,21 @@
+name: standard
+
+on:
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  standard:
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: lifekit-hq/.github/.github/workflows/standard.yml@v2
+    with:
+      waivers: |
+        F4: VISION.md is not written yet; it lands in a follow-up change.
+        C2: this repository publishes no release, so it ships no release-please or weekly release workflow.
