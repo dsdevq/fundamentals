@@ -7,14 +7,15 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   standard:
     permissions:
       contents: read
       pull-requests: read
-    uses: lifekit-hq/.github/.github/workflows/standard.yml@v2
+    uses: lifekit-hq/.github/.github/workflows/standard.yml@v4
     with:
       waivers: |
         F4: VISION.md is not written yet; it lands in a follow-up change.
