@@ -1,0 +1,24 @@
+name: dependabot-auto-merge
+
+# Calls the shared Dependabot auto-merge workflow (REPO-STANDARD.md G4). It runs only on Dependabot's
+# pull requests: a patch or minor update gets GitHub's native auto-merge, a major is labelled `major`.
+# The release bot app's private key is a Dependabot secret, because a Dependabot pull request reads
+# only those; the app ID is a repository variable.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  dependabot:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: lifekit-hq/.github/.github/workflows/dependabot-auto-merge.yml@v9.0.0
+    with:
+      app-id: ${{ vars.RELEASE_APP_ID }}
+    secrets:
+      app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
