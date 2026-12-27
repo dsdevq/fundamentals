@@ -2,7 +2,7 @@
 
 Systems fundamentals lab: agent-built Python reference implementations with failure-injection switches.
 
-Small reference implementations of classic interview systems, written to be read and broken: an LRU cache with per-entry TTL and a cache-aside write path, token-bucket and sliding-window rate limiters, retry with backoff, and an idempotent job queue. Each part has tests, a benchmark and switches that turn on one plausible bug. It is a study lab, not a library to depend on: the runtime uses the Python standard library only. The [vision](VISION.md) says what belongs here and what does not. The [`exercises/`](exercises/README.md) folder holds the owner's hand-written solutions; AI reviews them and never writes them.
+Small reference implementations of classic interview systems, written to be read and broken: an LRU cache with per-entry TTL and a cache-aside write path, token-bucket and sliding-window rate limiters, retry with backoff, an idempotent job queue, and sharding with consistent hashing. Each part has tests, a benchmark and switches that turn on one plausible bug. It is a study lab, not a library to depend on: the runtime uses the Python standard library only. The [vision](VISION.md) says what belongs here and what does not. The [`exercises/`](exercises/README.md) folder holds the owner's hand-written solutions; AI reviews them and never writes them.
 
 ## Install
 
@@ -34,6 +34,7 @@ python demos/ratelimit_demo.py --switch outage --fail closed
 | Token-bucket and sliding-window rate limiters | experimental |
 | Retry with backoff | experimental |
 | Idempotent job queue | experimental |
+| Sharding with consistent hashing | experimental |
 | Exercises: the owner's hand-written solutions, reviewed by AI | experimental |
 
 ## Contributing

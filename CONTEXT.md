@@ -1,5 +1,5 @@
 # Fundamentals
-A systems-fundamentals lab: small standard-library reference implementations of classic interview systems (an LRU cache with TTL and its cache-aside write path, rate limiters, retry with backoff and an idempotent job queue), each with tests, a benchmark and failure-injection switches, plus a separate folder for the owner's hand-written solutions. The glossary covers the `syslab` Python package and the exercises rule.
+A systems-fundamentals lab: small standard-library reference implementations of classic interview systems (an LRU cache with TTL and its cache-aside write path, rate limiters, retry with backoff, an idempotent job queue and consistent-hash sharding), each with tests, a benchmark and failure-injection switches, plus a separate folder for the owner's hand-written solutions. The glossary covers the `syslab` Python package and the exercises rule.
 
 ## Language
 
@@ -150,6 +150,17 @@ A named `--switch` option on a demo that turns on one plausible failure so its e
 **Failure-injection variant**:
 A deliberately buggy **LRUCache** or limiter that differs from the correct one in exactly one behaviour (`EvictsMostRecent`, `ForgetsToTouch` in `syslab/cache/faults.py`; `FixedWindow`, a **Sliding-window log** that forgets at fixed window boundaries, in `syslab/ratelimit_faults.py`), selected by a failure switch.
 
+**Hash ring**:
+The `syslab/sharding/` part: keys and nodes hashed onto one circle; a key belongs to the first node point clockwise from it. Spelled `HashRing` in code. Adding or removing a node moves about 1/N of the keys, where `hash % N` (**Modulo hashing**) moves most.
+_Avoid_: consistent hash (the technique, not the structure)
+
+**Virtual node**:
+One of many points a physical node holds on the **Hash ring**, so its arcs are many and small: load evens out and a leaving node's keys spread over every survivor. Without them (one point per node) load skews and a removed node's keys land on one neighbour.
+_Avoid_: vnode in prose (it is the `vnodes=` parameter name)
+
+**Hot key**:
+A key that draws a large share of requests. Placement balances keys, not requests, so one hot key overloads its owner on any ring; it is split into copies or cached.
+
 ## Relationships
 - The **Lab** is studied by predicting what a **Failure switch** will do, running it, then reading the test that pins it.
 - A **Failure switch** such as `wrong-victim` or `no-touch` selects a **Failure-injection variant** of **LRUCache**; `clock-skew` uses **SkewedClock**; `outage` uses **FlakyLimiter**; `stampede` shows a **Cache stampede** with and without **Single-flight**; `retry-storm` shows a **Retry storm** on a drained **Token bucket**, and in the retry demo the same callers with and without **Jitter**; `edge-burst` selects `FixedWindow` beside the **Sliding-window log**.
@@ -162,4 +173,5 @@ A deliberately buggy **LRUCache** or limiter that differs from the correct one i
 - The **Job queue** gives **At-least-once delivery** through **Lease**s that run out after the **Visibility timeout**; a nacked job waits a **Backoff** from the retry part before its redelivery, and a **Poison job** stops at **Max deliveries** as a **Dead letter**.
 - The consumer turns **At-least-once delivery** into one effect per **Idempotency key** with a **Dedupe store** whose retention covers the **Redelivery window** with headroom; `crash-before-ack`, `short-lease`, `short-retention`, `poison` and `out-of-order` each break one link of that chain.
 - A **GuardedLimiter** wraps a limiter and applies its **Fail open / fail closed** decision.
+- A **Hash ring** gives every key one owner and moves about 1/N of the keys when a node joins; **Virtual node**s even its load, and a **Hot key** overloads one node on any ring. Sharding tenants across rate limiters with a ring makes each tenant's limit hold once, where N copies allow N times it.
 - The **Exercises** folder mirrors the **Lab**'s two topics but is written by hand under the **AI reviews, never writes** rule.
