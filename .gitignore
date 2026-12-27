@@ -1,5 +1,3 @@
 __pycache__/
 *.pyc
-.devclaw/.venv/
-.devclaw/tmp/
 *.egg-info/

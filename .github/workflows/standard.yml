@@ -18,5 +18,4 @@ jobs:
     uses: lifekit-hq/.github/.github/workflows/standard.yml@v4
     with:
       waivers: |
-        F4: VISION.md is not written yet; it lands in a follow-up change.
         C2: this repository publishes no release, so it ships no release-please or weekly release workflow.

@@ -1,0 +1,4 @@
+{
+  "rigor": "standard",
+  "scope": "Standard-library Python reference implementations of backend and AI-serving systems, each with tests, a benchmark and failure switches, plus the owner's hand-written solutions in exercises/ (AI reviews, never writes)."
+}
