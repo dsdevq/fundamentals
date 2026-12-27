@@ -1,5 +1,5 @@
 # Fundamentals
-A systems-fundamentals lab: small standard-library reference implementations of classic interview systems (an LRU cache with TTL and its cache-aside write path, rate limiters, retry with backoff, an idempotent job queue and consistent-hash sharding), each with tests, a benchmark and failure-injection switches, plus a separate folder for the owner's hand-written solutions. The glossary covers the `syslab` Python package and the exercises rule.
+A systems-fundamentals lab: small standard-library reference implementations of classic interview systems (an LRU cache with TTL and its cache-aside write path, rate limiters, retry with backoff, an idempotent job queue, consistent-hash sharding and async Python pitfalls), each with tests, a benchmark and failure-injection switches, plus a separate folder for the owner's hand-written solutions. The glossary covers the `syslab` Python package and the exercises rule.
 
 ## Language
 
@@ -144,8 +144,21 @@ A limiter wrapper that applies **Fail open / fail closed** when its inner limite
 **FlakyLimiter**:
 A test double whose limiter can be switched down to simulate a backend outage.
 
+**Tick**:
+One pass through the event loop, `await asyncio.sleep(0)`: the unit of fake I/O delay in `syslab/async_pitfalls/`, so a test counts ticks and never waits for wall time.
+
+**Blocked loop**:
+A synchronous call inside a coroutine holds the event loop's only thread, so every other task waits until it returns; `asyncio.to_thread` moves it off the loop.
+_Avoid_: frozen loop
+
+**Backpressure**:
+A bound on work in flight (a semaphore, a queue with a size limit) that makes a producer wait instead of flooding a backend with everything at once.
+
+**Swallowed cancellation**:
+A task that catches `CancelledError` and carries on, so it is still alive after shutdown cancelled it.
+
 **Failure switch**:
-A named `--switch` option on a demo that turns on one plausible failure so its effect can be observed (`wrong-victim`, `no-touch`, `clock-skew`, `stampede`, `scan`, `dead-entries`, `synchronized-expiry`, `stale-fill`, `burst`, `outage`, `retry-storm`, `edge-burst`, `distributed`, `amplification`, `non-idempotent`, `no-deadline`, `ignore-retry-after`, `crash-before-ack`, `short-lease`, `short-retention`, `poison`, `out-of-order`).
+A named `--switch` option on a demo that turns on one plausible failure so its effect can be observed (`wrong-victim`, `no-touch`, `clock-skew`, `stampede`, `scan`, `dead-entries`, `synchronized-expiry`, `stale-fill`, `burst`, `outage`, `retry-storm`, `edge-burst`, `distributed`, `amplification`, `non-idempotent`, `no-deadline`, `ignore-retry-after`, `crash-before-ack`, `short-lease`, `short-retention`, `poison`, `out-of-order`, `blocked-loop`, `lost-await`, `no-backpressure`, `timeout-leak`, `swallowed-cancel`).
 
 **Failure-injection variant**:
 A deliberately buggy **LRUCache** or limiter that differs from the correct one in exactly one behaviour (`EvictsMostRecent`, `ForgetsToTouch` in `syslab/cache/faults.py`; `FixedWindow`, a **Sliding-window log** that forgets at fixed window boundaries, in `syslab/ratelimit_faults.py`), selected by a failure switch.

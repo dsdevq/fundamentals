@@ -10,6 +10,7 @@ reasoned about. Standard library only at runtime. Python 3.12+.
 | Retry with backoff | `syslab/retry/` | [README](syslab/retry/README.md) |
 | Idempotent job queue | `syslab/jobqueue/` | [README](syslab/jobqueue/README.md) |
 | Sharding with consistent hashing | `syslab/sharding/` | [README](syslab/sharding/README.md) |
+| Async Python pitfalls (blocked loop, lost await, no backpressure, timeouts, cancellation, the GIL) | `syslab/async_pitfalls/` | [README](syslab/async_pitfalls/README.md) |
 
 ## Setup
 
@@ -25,11 +26,13 @@ python benchmarks/bench_ratelimit.py
 python benchmarks/bench_retry.py
 python benchmarks/bench_jobqueue.py
 python benchmarks/bench_sharding.py
+python benchmarks/bench_gil.py
 python demos/cache_demo.py --switch wrong-victim      # failure switches, see part READMEs
 python demos/ratelimit_demo.py --switch outage --fail closed
 python demos/retry_demo.py --switch retry-storm
 python demos/jobqueue_demo.py --switch crash-before-ack
 python demos/sharding_demo.py --switch modulo
+python demos/async_demo.py --switch blocked-loop
 ```
 
 ## Layout
