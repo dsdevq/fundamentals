@@ -30,7 +30,7 @@ It is not a library for other projects to depend on, and not a showcase.
 
 ## Parts to add, in build order
 
-1. **LLM gateway**: routing, fallback, token quotas and batching, against fake model backends on the lab's clock.
+1. **LLM gateway** (built: [`python/syslab/gateway/`](python/syslab/gateway/README.md)): routing, fallback, token quotas and batching, against fake model backends on the lab's clock.
 2. **Consistent hashing**: a ring with virtual nodes, and resharding. Built as `syslab/sharding/`.
 3. **Async Python pitfalls**: a blocked event loop, a lost await, and no backpressure, with standard `asyncio` and fake I/O. Built as `syslab/async_pitfalls/`.
 

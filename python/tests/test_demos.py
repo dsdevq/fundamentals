@@ -3,9 +3,9 @@
 Each demo's ``main(argv)`` returns the numbers the switch prints. A row below holds the outcome the
 part README quotes for that switch (syslab/cache/README.md, syslab/ratelimit/README.md,
 syslab/retry/README.md, syslab/jobqueue/README.md, syslab/sharding/README.md,
-syslab/async_pitfalls/README.md) and a check of the returned numbers against it, so a demo that
-drifts from its README fails CI. The behaviour itself is pinned by the test the README names for
-the switch, in the part's own test file.
+syslab/async_pitfalls/README.md, syslab/gateway/README.md) and a check of the returned numbers
+against it, so a demo that drifts from its README fails CI. The behaviour itself is pinned by the
+test the README names for the switch, in the part's own test file.
 
 Warnings are errors here (pyproject filterwarnings), so a demo that starts warning fails too.
 """
@@ -232,6 +232,48 @@ SWITCHES = [
         "swallowed CancelledError: 3 of 3 tasks alive after shutdown; re-raised: 0",
         lambda alive: alive == (3, 0),
     ),
+    Switch(
+        "gateway_demo.py",
+        ["--switch", "fallback-storm"],
+        "no budget: the second backend's own 50 callers get 0 answers; budget 50: all 50",
+        lambda own: own == (0, 50),
+    ),
+    Switch(
+        "gateway_demo.py",
+        ["--switch", "retry-amplification"],
+        "gateway x3 and client x3: 9 calls reach the backend; client only: 3",
+        lambda calls: calls == (9, 3),
+    ),
+    Switch(
+        "gateway_demo.py",
+        ["--switch", "quota-per-request"],
+        "per request: 5200 tokens through a 1000-token quota; in tokens: 200",
+        lambda tokens: tokens == (5200, 200),
+    ),
+    Switch(
+        "gateway_demo.py",
+        ["--switch", "unbounded-queue"],
+        "unbounded: p99 19.8s; bounded at 16 with shedding: 2.0s",
+        lambda p99: round(p99[0], 1) == 19.8 and round(p99[1], 1) == 2.0,
+    ),
+    Switch(
+        "gateway_demo.py",
+        ["--switch", "oversized-batch"],
+        "batches of up to 64: p99 6.5s; up to 8: 1.4s",
+        lambda p99: round(p99[0], 1) == 6.5 and round(p99[1], 1) == 1.4,
+    ),
+    Switch(
+        "gateway_demo.py",
+        ["--switch", "raw-cache-key"],
+        "raw prompt key: 3 backend calls for 3 spellings; normalised key: 1",
+        lambda calls: calls == (3, 1),
+    ),
+    Switch(
+        "gateway_demo.py",
+        ["--switch", "dropped-hop"],
+        "trace drops the fallback: 1 backend hop shown; keeps it: 2",
+        lambda hops: hops == (1, 2),
+    ),
 ]
 
 
@@ -254,6 +296,7 @@ def test_failure_switch_shows_the_outcome_its_readme_quotes(
         "jobqueue_demo.py",
         "sharding_demo.py",
         "async_demo.py",
+        "gateway_demo.py",
     ],
 )
 def test_unknown_switch_is_refused(
