@@ -30,7 +30,7 @@ Redis is down), `OPEN` allows the request and `CLOSED` rejects it.
 | Burst at the edge | A fixed-window counter allows 2x `limit` across a boundary. The window log does not; the bucket allows `capacity` by design. |
 | Retry storm | Every rejected client is told the same `retry_after` and returns together. Add jitter. |
 | Limiter outage | Fail open: no protection exactly when the backend may be overloaded. Fail closed: your limiter is now a single point of failure for your whole API. |
-| Distributed use | These are per-process. N servers each with limit L allow N*L overall; sharing state brings races (read-modify-write needs an atomic op or a Lua script). |
+| Distributed use | These are per-process. N servers each with limit L allow N*L overall; sharing state brings races (read-modify-write needs an atomic op or a Lua script). Sharding tenants across limiters with a hash ring gives each tenant one limiter: see [sharding](../sharding/README.md). |
 
 ## Trade-offs
 

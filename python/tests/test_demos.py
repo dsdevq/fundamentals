@@ -2,8 +2,8 @@
 
 Each demo's ``main(argv)`` returns the numbers the switch prints. A row below holds the outcome the
 part README quotes for that switch (syslab/cache/README.md, syslab/ratelimit/README.md,
-syslab/retry/README.md, syslab/jobqueue/README.md) and a check of the returned numbers against
-it, so a demo that drifts from its README fails CI. The behaviour itself is
+syslab/retry/README.md, syslab/jobqueue/README.md, syslab/sharding/README.md) and a check of the
+returned numbers against it, so a demo that drifts from its README fails CI. The behaviour itself is
 pinned by the test the README names for the switch, in the part's own test file.
 
 Warnings are errors here (pyproject filterwarnings), so a demo that starts warning fails too.
@@ -142,6 +142,36 @@ SWITCHES = [
         lambda rejected: rejected == (8, 1),
     ),
     Switch(
+        "sharding_demo.py",
+        ["--switch", "modulo"],
+        "modulo: 8035 of 10000 keys move when a 5th node joins; the ring: 2165",
+        lambda moved: moved == (8035, 2165),
+    ),
+    Switch(
+        "sharding_demo.py",
+        ["--switch", "no-vnodes"],
+        "1 point per node: busiest node 2.06x the mean; 200 points: 1.09x",
+        lambda ratio: round(ratio[0], 2) == 2.06 and round(ratio[1], 2) == 1.09,
+    ),
+    Switch(
+        "sharding_demo.py",
+        ["--switch", "remove-node"],
+        "1 point per node: all its keys go to 1 neighbour; 200 points: 4",
+        lambda heirs: heirs == (1, 4),
+    ),
+    Switch(
+        "sharding_demo.py",
+        ["--switch", "hot-key"],
+        "one hot key: busiest node takes 60% of requests; in 8 copies: 29%",
+        lambda share: round(share[0], 2) == 0.6 and round(share[1], 2) == 0.29,
+    ),
+    Switch(
+        "sharding_demo.py",
+        ["--switch", "vnode-replicas"],
+        "replicas by vnode: 4632 of 10000 keys on fewer than 3 machines; by node: 0",
+        lambda short: short == (4632, 0),
+    ),
+    Switch(
         "jobqueue_demo.py",
         ["--switch", "crash-before-ack"],
         "no idempotency key: charged twice; one key per payment: once",
@@ -185,7 +215,8 @@ def test_failure_switch_shows_the_outcome_its_readme_quotes(
 
 
 @pytest.mark.parametrize(
-    "script", ["cache_demo.py", "ratelimit_demo.py", "retry_demo.py", "jobqueue_demo.py"]
+    "script",
+    ["cache_demo.py", "ratelimit_demo.py", "retry_demo.py", "jobqueue_demo.py", "sharding_demo.py"],
 )
 def test_unknown_switch_is_refused(
     script: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
