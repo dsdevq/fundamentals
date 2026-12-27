@@ -2,7 +2,7 @@
 
 ## What this is
 
-Systems-fundamentals lab for interview prep: standard-library Python reference implementations, written to be read and broken, plus the owner's hand-written solutions. Python 3.12. VISION.md is not written yet.
+Systems-fundamentals lab for interview prep: standard-library Python reference implementations, written to be read and broken, plus the owner's hand-written solutions. Python 3.12. What belongs here, and what does not: [VISION.md](VISION.md).
 
 ## Commands
 

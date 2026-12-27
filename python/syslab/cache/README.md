@@ -64,7 +64,7 @@ built on `LRUCache` unchanged.
 | Failed invalidation | Cache-aside: the store write succeeds and the delete is lost (crash, network). The old value is served until the TTL; the TTL is the backstop. |
 | Write-back crash | Writes acknowledged from the cache are lost if it dies before they reach the store. |
 | Scan pollution | One pass over many cold keys flushes the whole working set. LRU has no scan resistance. |
-| Global lock | One lock means reads serialise. Fine here, a bottleneck at high thread counts. |
+| Global lock | One lock means reads serialise. Fine here, a bottleneck at high thread counts. Prose only: CPython's GIL hides the contention, so no switch shows it. |
 
 ## Trade-offs
 
@@ -73,7 +73,7 @@ built on `LRUCache` unchanged.
 - **LRU vs LFU vs FIFO**: LRU adapts to recency and is cheap; LFU resists scans but is slow to
   forget old hot keys; FIFO is simplest and ignores reuse entirely (see the `no-touch` switch).
 - **TTL jitter**: entries written together expire together. Adding random jitter to the TTL
-  spreads the misses; this lab does not, so you can see the cliff.
+  spreads the misses. The `synchronized-expiry` switch shows the cliff without jitter and the spread with it.
 - **Write path**: cache-aside with delete on write keeps the store as the one place values are
   written and caches only what is read, at the cost of a miss after every write and the stale-fill
   race. Write-through makes the next read a hit and doubles write latency. Write-back makes writes
@@ -99,6 +99,9 @@ outcome quoted here.
 | `--switch stampede` | 20 threads miss one key together, single-flight on: how many backend calls? | <details><summary>outcome, test</summary>One: the other 19 wait for the leader's load. Pinned by <code>tests/test_lru.py::test_single_flight_collapses_concurrent_misses_to_one_load</code>.</details> |
 | `--switch stampede --no-single-flight` | The same 20 threads, single-flight off: how many backend calls? | <details><summary>outcome, test</summary>More than one: every thread that misses before the first load returns calls the backend (20 of 20 here). Pinned by <code>tests/test_lru.py::test_without_single_flight_every_concurrent_miss_hits_the_backend</code>.</details> |
 | `--switch stale-fill` | A reader misses and loads price 100; before it fills, a write sets 120 and deletes the key; then the reader fills 100. What does a read 59s later (60s TTL) get with a plain fill, and with a versioned fill? | <details><summary>outcome, test</summary>Plain fill: 100, the old value, served until the TTL runs out at 60s. Versioned fill: 120, because the old fill is refused. Pinned by <code>tests/test_cache_aside.py::test_stale_fill_serves_the_old_value_after_a_write_unless_the_fill_is_versioned</code>.</details> |
+| `--switch scan` | A working set of 3 hot keys in a cache of 4, then one pass over 20 cold keys, each read once: how many of the 3 hot keys still hit after the pass? | <details><summary>outcome, test</summary>Working set 3 of 3 hits before the scan, 0 of 3 after: LRU keeps no record of reuse, so a pass of keys read once evicts the hot ones. Pinned by <code>tests/test_lru.py::test_one_scan_over_cold_keys_flushes_the_working_set</code>.</details> |
+| `--switch dead-entries` | A cache of 3: a live entry with no TTL (least recently used), and two entries that have expired. A fourth key arrives. Is the live entry still there? Then the same with `purge_expired()` called first. | <details><summary>outcome, test</summary>Lazy expiry evicts the live entry; `purge_expired()` first keeps it. The dead entries hold the capacity. Pinned by <code>tests/test_lru.py::test_dead_entries_evict_a_live_one_where_a_purge_first_keeps_it</code>.</details> |
+| `--switch synchronized-expiry` | 100 entries written together with a 60s TTL, read once a second: how many misses land in the busiest second, with no TTL jitter, and with 50% jitter? | <details><summary>outcome, test</summary>No jitter: all 100 miss in one second. 50% jitter: at most 10 in any second. Pinned by <code>tests/test_lru.py::test_entries_written_together_miss_together_and_ttl_jitter_spreads_the_misses</code>.</details> |
 
 `python benchmarks/bench_cache.py` prints throughput and the hit-rate gap between the correct
 cache and both faulty ones on a skewed workload.
