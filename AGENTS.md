@@ -19,7 +19,7 @@ CI runs from each folder (`python/`, `exercises/`); the `harness` job runs from 
 
 ## Where truth lives
 
-- `python/` (package `syslab`): [python/README.md](python/README.md) for layout and setup, then the README of the part you change: [cache](python/syslab/cache/README.md), [ratelimit](python/syslab/ratelimit/README.md). Each holds the failure-mode and trade-off tables the tests pin.
+- `python/` (package `syslab`): [python/README.md](python/README.md) for layout and setup, then the README of the part you change: [cache](python/syslab/cache/README.md), [ratelimit](python/syslab/ratelimit/README.md), [gateway](python/syslab/gateway/README.md). Each holds the failure-mode and trade-off tables the tests pin.
 - `exercises/`: [exercises/README.md](exercises/README.md). AI reviews, never writes.
 - Vocabulary: [CONTEXT.md](CONTEXT.md). Use its terms and skip the ones marked _Avoid_.
 - Rules per area load by path when you touch a matching file: `.claude/rules/` (cache, ratelimit, python-tests, exercises).

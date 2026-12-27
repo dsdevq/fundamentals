@@ -1,5 +1,5 @@
 # Fundamentals
-A systems-fundamentals lab: small standard-library reference implementations of classic interview systems (an LRU cache with TTL and its cache-aside write path, rate limiters, retry with backoff, an idempotent job queue, consistent-hash sharding and async Python pitfalls), each with tests, a benchmark and failure-injection switches, plus a separate folder for the owner's hand-written solutions. The glossary covers the `syslab` Python package and the exercises rule.
+A systems-fundamentals lab: small standard-library reference implementations of classic interview systems (an LRU cache with TTL and its cache-aside write path, rate limiters, retry with backoff, an idempotent job queue, consistent-hash sharding, async Python pitfalls and an LLM gateway), each with tests, a benchmark and failure-injection switches, plus a separate folder for the owner's hand-written solutions. The glossary covers the `syslab` Python package and the exercises rule.
 
 ## Language
 
@@ -174,6 +174,25 @@ _Avoid_: vnode in prose (it is the `vnodes=` parameter name)
 **Hot key**:
 A key that draws a large share of requests. Placement balances keys, not requests, so one hot key overloads its owner on any ring; it is split into copies or cached.
 
+**Gateway**:
+The `syslab/gateway/` part: the request path in front of model backends, with a cache, a per-tenant **Quota**, routing with fallback and a **Trace**. Spelled `Gateway` in code. The backends are `FakeBackend`s on a **ManualClock**.
+_Avoid_: proxy, router (one step of it)
+
+**Fallback**:
+Sending a request to the next backend, in routing order, when one fails or answers 429. A fallback budget (`fallback_budget=`) bounds how many requests a **Gateway** fails over, so they do not become a **Fallback storm**.
+
+**Fallback storm**:
+Every client's request failing over to the second backend in one instant, so it rejects its own callers as well. `fallback_budget=` on the **Gateway** prevents it.
+
+**Quota**:
+A tenant's allowance of tokens, one **Token bucket** per tenant, charged the request's estimated tokens before any backend is called. Counted per request instead, a long prompt passes.
+
+**Trace**:
+The ordered spans (cache, quota, each backend attempt) one request produced, timed by the **Clock**. `Result.trace` in code.
+
+**Load shedding**:
+Rejecting a request at once because the queue in front of the server is full (`max_queue=`), so the requests that are admitted keep a bounded wait. Without it the queue and p99 latency grow for as long as the overload lasts.
+
 ## Relationships
 - The **Lab** is studied by predicting what a **Failure switch** will do, running it, then reading the test that pins it.
 - A **Failure switch** such as `wrong-victim` or `no-touch` selects a **Failure-injection variant** of **LRUCache**; `clock-skew` uses **SkewedClock**; `outage` uses **FlakyLimiter**; `stampede` shows a **Cache stampede** with and without **Single-flight**; `retry-storm` shows a **Retry storm** on a drained **Token bucket**, and in the retry demo the same callers with and without **Jitter**; `edge-burst` selects `FixedWindow` beside the **Sliding-window log**.
@@ -188,3 +207,4 @@ A key that draws a large share of requests. Placement balances keys, not request
 - A **GuardedLimiter** wraps a limiter and applies its **Fail open / fail closed** decision.
 - A **Hash ring** gives every key one owner and moves about 1/N of the keys when a node joins; **Virtual node**s even its load, and a **Hot key** overloads one node on any ring. Sharding tenants across rate limiters with a ring makes each tenant's limit hold once, where N copies allow N times it.
 - The **Exercises** folder mirrors the **Lab**'s two topics but is written by hand under the **AI reviews, never writes** rule.
+- The **Gateway** spends a **Quota** (a **Token bucket** per tenant) before it calls a backend, moves to the next backend by **Fallback** (retried with the lab's own `retry`), and records each step in a **Trace**; `fallback-storm` shows a **Fallback storm** with and without a fallback budget, and `unbounded-queue` shows **Load shedding** against a queue with no bound.
