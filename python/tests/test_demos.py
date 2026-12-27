@@ -2,9 +2,10 @@
 
 Each demo's ``main(argv)`` returns the numbers the switch prints. A row below holds the outcome the
 part README quotes for that switch (syslab/cache/README.md, syslab/ratelimit/README.md,
-syslab/retry/README.md, syslab/jobqueue/README.md, syslab/sharding/README.md) and a check of the
-returned numbers against it, so a demo that drifts from its README fails CI. The behaviour itself is
-pinned by the test the README names for the switch, in the part's own test file.
+syslab/retry/README.md, syslab/jobqueue/README.md, syslab/sharding/README.md,
+syslab/async_pitfalls/README.md) and a check of the returned numbers against it, so a demo that
+drifts from its README fails CI. The behaviour itself is pinned by the test the README names for
+the switch, in the part's own test file.
 
 Warnings are errors here (pyproject filterwarnings), so a demo that starts warning fails too.
 """
@@ -201,6 +202,36 @@ SWITCHES = [
         "plain queue: applied 2, 3, 1; ordered by account: 1, 2, 3",
         lambda orders: orders == ((2, 3, 1), (1, 2, 3)),
     ),
+    Switch(
+        "async_demo.py",
+        ["--switch", "blocked-loop"],
+        "blocking read on the loop: 0 heartbeats during it; in to_thread: at least 3",
+        lambda beats: beats[0] == 0 and beats[1] >= 3,
+    ),
+    Switch(
+        "async_demo.py",
+        ["--switch", "lost-await"],
+        "save(...) without await: nothing stored; await save(...): 1 item",
+        lambda stored: stored == (0, 1),
+    ),
+    Switch(
+        "async_demo.py",
+        ["--switch", "no-backpressure"],
+        "gather 1000 with no semaphore: 950 refused; Semaphore(50): 0",
+        lambda refused: refused == (950, 0),
+    ),
+    Switch(
+        "async_demo.py",
+        ["--switch", "timeout-leak"],
+        "asyncio.wait(timeout=): the job keeps stepping; asyncio.wait_for: 0 more steps",
+        lambda steps: steps[0] >= 4 and steps[1] == 0,
+    ),
+    Switch(
+        "async_demo.py",
+        ["--switch", "swallowed-cancel"],
+        "swallowed CancelledError: 3 of 3 tasks alive after shutdown; re-raised: 0",
+        lambda alive: alive == (3, 0),
+    ),
 ]
 
 
@@ -216,7 +247,14 @@ def test_failure_switch_shows_the_outcome_its_readme_quotes(
 
 @pytest.mark.parametrize(
     "script",
-    ["cache_demo.py", "ratelimit_demo.py", "retry_demo.py", "jobqueue_demo.py", "sharding_demo.py"],
+    [
+        "cache_demo.py",
+        "ratelimit_demo.py",
+        "retry_demo.py",
+        "jobqueue_demo.py",
+        "sharding_demo.py",
+        "async_demo.py",
+    ],
 )
 def test_unknown_switch_is_refused(
     script: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
