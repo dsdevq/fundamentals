@@ -9,6 +9,7 @@ Systems-fundamentals lab for interview prep: standard-library Python reference i
 ```sh
 scripts/check.sh                                              # the full gate: what CI runs
 cd python && pip install -e ".[dev]"                          # setup, once per venv
+git config core.hooksPath .githooks                           # setup, once per clone: runs the gate before each commit
 pytest tests/test_lru.py                                      # one module's tests
 python demos/cache_demo.py --switch wrong-victim              # one failure switch; --help lists them
 python demos/ratelimit_demo.py --switch outage --fail closed
@@ -23,7 +24,7 @@ CI runs from each folder (`python/`, `exercises/`); the `harness` job runs from 
 - `exercises/`: [exercises/README.md](exercises/README.md). AI reviews, never writes.
 - Vocabulary: [CONTEXT.md](CONTEXT.md). Use its terms and skip the ones marked _Avoid_.
 - Rules per area load by path when you touch a matching file: `.claude/rules/` (cache, ratelimit, python-tests, exercises).
-- The owner's blessed cases live in `python/tests/domain/`; the PreToolUse hook blocks agent edits there, and a failing case is filed as a bug.
+- The owner's blessed cases live in `python/tests/domain/`; the PreToolUse hook blocks agent edits there, and a failing case is filed as a bug, worked through the `fix-a-defect` skill.
 
 ## Held paths
 
@@ -39,4 +40,4 @@ None. No path here waits for the owner's click. `python/tests/domain/` is never 
 
 `scripts/harness/check_instructions.py` fails when always-loaded instructions reach 100 lines, a link here is dead, or a rule in `.claude/rules/` has no live `paths:` filter; `tests/harness/run.sh` proves that gate in both directions. Detail goes in the folder it concerns. Outer loop (per-session retro, cross-session attribution script): [docs/harness/outer-loop.md](docs/harness/outer-loop.md).
 
-Hooks in `.claude/hooks/`: Infinitary runs the PreToolUse and PostToolUse ones once turned on in its Settings, each as a lone copy, so they import nothing from beside themselves. Stop hooks do not run under Infinitary: CI is the red-run gate there, and `stop_check.py` is for Claude Code sessions opened by hand.
+Hooks in `.claude/hooks/`: Infinitary runs the PreToolUse and PostToolUse ones once turned on in its Settings, each as a lone copy, so they import nothing from beside themselves. Stop hooks do not run under Infinitary, so its gates run from `.githooks/pre-commit` (enabled by the setup line above) before each commit, and CI runs them again after the push. `stop_check.py` is for Claude Code sessions opened by hand.

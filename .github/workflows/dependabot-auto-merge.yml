@@ -8,8 +8,7 @@ name: dependabot-auto-merge
 on:
   pull_request:
 
-# Pinned to the major tag v8: the repository's standard (v4) refuses an exact tag, and the v8 script is
-# byte-identical to v9's. Move this pin with the standard's own adoption, not by itself.
+# Pinned to the standard's exact release tag (G3): a major tag warns in versions 8 and 9 and fails from version 10.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -23,7 +22,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: lifekit-hq/.github/.github/workflows/dependabot-auto-merge.yml@v8
+    uses: lifekit-hq/.github/.github/workflows/dependabot-auto-merge.yml@v9.6.1
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
     secrets:
