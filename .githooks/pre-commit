@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Pre-commit gate: runs scripts/check.sh, the full local gate, before a commit that stages a file
+# other than Markdown. Sessions run by Infinitary never run the Stop hook (.claude/hooks/stop_check.py), so this
+# is their gate before a commit; CI runs the same commands after the push.
+# Enable once per clone: git config core.hooksPath .githooks
+# FUND_PRECOMMIT_CMD replaces the gate command; tests/hooks/test_precommit.py uses it to stub the gate.
+set -euo pipefail
+root=$(git rev-parse --show-toplevel)
+cmd=${FUND_PRECOMMIT_CMD:-"$root/scripts/check.sh"}
+
+if [ -z "$(git diff --cached --name-only --diff-filter=ACMRD | grep -v '\.md$' || true)" ]; then
+  exit 0
+fi
+# git hands a hook its index and prefix through GIT_INDEX_FILE and GIT_PREFIX. The gate's tests build
+# throwaway repos with git, so they must not inherit them: unset here, after the staged-file check.
+unset GIT_INDEX_FILE GIT_PREFIX GIT_DIR GIT_WORK_TREE
+if ! (cd "$root" && bash -c "$cmd"); then
+  echo "pre-commit refused: the gate is red. Fix it, then commit again." >&2
+  exit 1
+fi
